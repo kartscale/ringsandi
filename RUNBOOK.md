@@ -1,0 +1,76 @@
+# Daily refresh runbook
+
+This is what the morning scheduled task does:
+
+1. Fetch the last few days from Meta, Zoho CRM and Shopify through Claude's connectors, and save each answer to `raw/`.
+2. Fold them into `refresh/state/live.json`.
+3. Rebuild the dashboard as one self-contained `index.html`, in the same shape as the original file, plus the split copy in `site/` for Cloudflare.
+4. Push. GitHub Pages then serves the updated `index.html`.
+
+Nobody who views the page needs access to any of the three apps.
+
+## Steps
+
+1. **Plan.** From the repository root run:
+
+   ```
+   node refresh/plan.mjs
+   ```
+
+   It works out the date window (the last 3 days, plus any day that is missing) and writes `raw/plan.json`. That file lists every connector call as `{tool, input, save_as, paged}`.
+
+2. **Fetch.** Make each call in `plan.json` with the `input` exactly as given, and save every answer under `raw/`:
+
+   | `paged` | What to do | Files |
+   |---|---|---|
+   | `true` (Meta) | If the answer has `pagination.next_cursor`, call again with the same input plus `"cursor": "<next_cursor>"`. Repeat until there is no cursor. | `<save_as>-p1.json`, `-p2.json`, … |
+   | `"coql"` (Zoho) | If `info.more_records` is true, call again with the query's `limit 0, 2000` changed to `limit 2000, 2000`, then `4000, 2000`, and so on. | `<save_as>-p1.json`, `-p2.json`, … |
+   | `false` | One call. | `<save_as>.json` |
+
+   How to save an answer:
+   - If the tool says its output was saved to a file, copy that file to `raw/<name>.json` with `cp`. Do not retype it.
+   - Otherwise, write the answer's text verbatim to `raw/<name>.json`. Keep it exactly as returned, with no summarising or reformatting.
+   - If a call fails (for example the connector needs signing in again), write `{"error": "<message>"}` to its file and carry on. The other sources still update.
+
+   Meta answers come back with `next_actions`. These are suggestions for analysis, so ignore them. This job only collects data.
+
+3. **Ingest.**
+
+   ```
+   node refresh/ingest.mjs
+   ```
+
+   It prints `sources` (ok or error for each app) and a summary for each day: Meta spend, Meta appointments, visits per store, and website visitors. A source that failed keeps its previous days. The script exits with an error only if all three failed.
+
+4. **Sanity check.** Before publishing, check the summary for these problems:
+   - Spend of 0 on a past day, which usually means the Meta pages are incomplete.
+   - Every store at 0 visits on a past weekday.
+   - Today's numbers being partial. That is expected.
+
+   If something looks wrong, refetch that source once. If it still looks wrong, publish anyway and say so in the report.
+
+5. **Build and publish.**
+
+   ```
+   node refresh/render.mjs
+   git add index.html site refresh/state/live.json
+   git commit -m "Daily data refresh <date>"
+   git push
+   ```
+
+   `render.mjs` prints the date the data runs through and the file sizes. `index.html` should be about 18–22 MB.
+
+   Never commit `raw/`; it is git-ignored. Pages updates within a minute or two.
+
+6. **Report.** Send one short message covering:
+   - the date window
+   - which sources updated and which failed, and why (for example "Shopify needs reconnecting in Claude's connector settings")
+   - yesterday's Meta spend, Meta appointments and total store visits
+
+## Notes
+
+- The data shaping lives in `refresh/live.js`, the same code the Claude artifact version runs, so both show the same numbers.
+- `refresh/template/history.json` holds everything up to 29 Nov 2026 and does not change. `refresh/template/dashboard.html` is the page itself, with a placeholder where the data goes. `refresh/state/live.json` holds everything after 29 Nov, plus the Pune store split from 21 Nov.
+- To change the page itself (layout, PINs, tabs), edit `refresh/template/dashboard.html`. Editing `index.html` is pointless because it is overwritten every morning.
+- Meta appointments count only the booking conversion. Awareness ad sets, which report ThruPlays as their "result", count as 0.
+- To change stores, campaign exclusions or region rules, edit `refresh/live.js` and the `classify` block in `refresh/template/history.json`.
