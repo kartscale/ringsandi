@@ -12,7 +12,9 @@ const MAX_WINDOW_DAYS = 45;
 const { settings } = loadShaping();
 const { HIST_END, PUNE_SPLIT_START, META_ACCOUNT } = settings;
 const live = readLive();
-const today = process.argv[2] || todayIST();
+// The window ends yesterday (India time): only complete days are published.
+// `today` keeps its name because ingest.mjs reads it as the last day.
+const today = process.argv[2] || addDays(todayIST(), -1);
 
 let metaStart = addDays(today, -(REFETCH_DAYS - 1));
 let zohoStart = metaStart;

@@ -89,6 +89,8 @@ try {
 } catch (e) { sources.shopify = { ok: false, error: e.message }; }
 
 Object.assign(live.days, changed);
+// Drop anything after the last complete day (e.g. a partial "today" from an older run).
+for (const d of Object.keys(live.days)) if (d > today) delete live.days[d];
 live.status = { updatedAt: now, sources };
 fs.writeFileSync(LIVE, JSON.stringify(live));
 

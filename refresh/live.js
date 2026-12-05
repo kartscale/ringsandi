@@ -540,7 +540,7 @@
 
   // ------------------------------------------------------------------ refresh
   async function refresh() {
-    var today = todayIST();
+    var today = addDays(todayIST(), -1); // last complete day (yesterday, IST)
     var metaStart = addDays(today, -(REFETCH_DAYS - 1)), zohoStart = metaStart;
     eachDate(addDays(HIST_END, 1), today).forEach(function (d) {
       var x = liveDays[d];

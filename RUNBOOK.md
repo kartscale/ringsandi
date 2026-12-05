@@ -17,7 +17,7 @@ Nobody who views the page needs access to any of the three apps.
    node refresh/plan.mjs
    ```
 
-   It works out the date window (the last 3 days, plus any day that is missing) and writes `raw/plan.json`. That file lists every connector call as `{tool, input, save_as, paged}`.
+   It works out the date window and writes `raw/plan.json`. The window always ends **yesterday** (India time), so the dashboard only ever shows complete days: on 5 Dec it runs through 4 Dec. It covers the last 3 complete days (Meta keeps revising recent days), plus any earlier day that is missing. That file lists every connector call as `{tool, input, save_as, paged}`.
 
 2. **Fetch.** Make each call in `plan.json` with the `input` exactly as given, and save every answer under `raw/`:
 
@@ -40,12 +40,11 @@ Nobody who views the page needs access to any of the three apps.
    node refresh/ingest.mjs
    ```
 
-   It prints `sources` (ok or error for each app) and a summary for each day: Meta spend, Meta appointments, visits per store, and website visitors. A source that failed keeps its previous days. The script exits with an error only if all three failed.
+   It prints `sources` (ok or error for each app) and a summary for each day up to yesterday: Meta spend, Meta appointments, visits per store, and website visitors. A source that failed keeps its previous days. Any day after yesterday is removed from `live.json`, so a partial day never stays on the dashboard. The script exits with an error only if all three failed.
 
 4. **Sanity check.** Before publishing, check the summary for these problems:
    - Spend of 0 on a past day, which usually means the Meta pages are incomplete.
    - Every store at 0 visits on a past weekday.
-   - Today's numbers being partial. That is expected.
 
    If something looks wrong, refetch that source once. If it still looks wrong, publish anyway and say so in the report.
 
