@@ -10,6 +10,7 @@ import { RAW, LIVE, HISTORY, readLive, readRaw, rawFiles, loadShaping, eachDate,
 const R = loadShaping();
 const plan = JSON.parse(fs.readFileSync(path.join(RAW, "plan.json"), "utf8"));
 const { today, metaStart, zohoStart } = plan;
+const webStart = plan.webStart || metaStart;
 const live = readLive();
 live.days = live.days || {};
 live.months = live.months || {};
@@ -83,7 +84,7 @@ try {
   const files = rawFiles("shopify");
   if (!files.length) throw new Error("no shopify result saved");
   const parts = files.map((f) => { try { return readRaw(f); } catch { return fs.readFileSync(f, "utf8"); } });
-  const web = R.parseShopify(parts, metaStart, today);
+  const web = R.parseShopify(parts, webStart, today);
   for (const d of Object.keys(web)) day(d).web = web[d];
   sources.shopify = { ok: true };
 } catch (e) { sources.shopify = { ok: false, error: e.message }; }

@@ -26,8 +26,16 @@ for (const d of eachDate(addDays(HIST_END, 1), today)) {
 for (const d of eachDate(PUNE_SPLIT_START, HIST_END)) {
   if ((!live.days[d] || !live.days[d].ops) && d < zohoStart) zohoStart = d;
 }
+// Shopify: start at the earliest day after history that has no website data yet,
+// so a day missed by a failed run is filled in by the next one.
+let webStart = metaStart;
+for (const d of eachDate(addDays(HIST_END, 1), today)) {
+  const x = live.days[d];
+  if ((!x || !x.web) && d < webStart) webStart = d;
+}
 const floor = addDays(today, -MAX_WINDOW_DAYS);
 metaStart = [metaStart, addDays(HIST_END, 1), floor].sort().pop();
+webStart = [webStart, addDays(HIST_END, 1), floor].sort().pop();
 zohoStart = [zohoStart, PUNE_SPLIT_START, floor].sort().pop();
 
 const cid = Array.from({ length: 20 }, () => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 62)]).join("");
@@ -66,15 +74,15 @@ calls.push(
   { tool: "mcp__Zoho_CRM__executeCOQLQuery", save_as: "zoho-firsts", paged: "coql",
     input: { body: { select_query: `select SV_First_Date, SV_ORG_Workspace, SV_ORG_Visit_Type from Contacts where SV_First_Date ${range} limit 0, 2000` } } },
   { tool: "mcp__Shopify__run-analytics-query", save_as: "shopify", paged: false,
-    input: { query: `FROM sessions SHOW online_store_visitors, sessions TIMESERIES day SINCE ${metaStart} UNTIL ${today}` },
+    input: { query: `FROM sessions SHOW online_store_visitors, sessions TIMESERIES day SINCE ${webStart} UNTIL ${today}` },
     // Used when run-analytics-query is not among the session's tools: the same
     // ShopifyQL through the Admin GraphQL tool. parseShopify reads either reply.
     fallback: { tool: "mcp__Shopify__graphql_query",
-      input: { query: `{ shopifyqlQuery(query: "FROM sessions SHOW online_store_visitors, sessions TIMESERIES day SINCE ${metaStart} UNTIL ${today}") { parseErrors tableData { columns { name dataType } rows } } }` } } },
+      input: { query: `{ shopifyqlQuery(query: "FROM sessions SHOW online_store_visitors, sessions TIMESERIES day SINCE ${webStart} UNTIL ${today}") { parseErrors tableData { columns { name dataType } rows } } }` } } },
 );
 
 fs.rmSync(RAW, { recursive: true, force: true });
 fs.mkdirSync(RAW, { recursive: true });
-const plan = { today, metaStart, zohoStart, calls };
+const plan = { today, metaStart, zohoStart, webStart, calls };
 fs.writeFileSync(path.join(RAW, "plan.json"), JSON.stringify(plan, null, 2));
 console.log(JSON.stringify(plan, null, 2));
