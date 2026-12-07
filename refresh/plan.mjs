@@ -66,7 +66,11 @@ calls.push(
   { tool: "mcp__Zoho_CRM__executeCOQLQuery", save_as: "zoho-firsts", paged: "coql",
     input: { body: { select_query: `select SV_First_Date, SV_ORG_Workspace, SV_ORG_Visit_Type from Contacts where SV_First_Date ${range} limit 0, 2000` } } },
   { tool: "mcp__Shopify__run-analytics-query", save_as: "shopify", paged: false,
-    input: { query: `FROM sessions SHOW online_store_visitors, sessions TIMESERIES day SINCE ${metaStart} UNTIL ${today}` } },
+    input: { query: `FROM sessions SHOW online_store_visitors, sessions TIMESERIES day SINCE ${metaStart} UNTIL ${today}` },
+    // Used when run-analytics-query is not among the session's tools: the same
+    // ShopifyQL through the Admin GraphQL tool. parseShopify reads either reply.
+    fallback: { tool: "mcp__Shopify__graphql_query",
+      input: { query: `{ shopifyqlQuery(query: "FROM sessions SHOW online_store_visitors, sessions TIMESERIES day SINCE ${metaStart} UNTIL ${today}") { parseErrors tableData { columns { name dataType } rows } } }` } } },
 );
 
 fs.rmSync(RAW, { recursive: true, force: true });

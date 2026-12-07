@@ -32,6 +32,8 @@ Nobody who views the page needs access to any of the three apps.
    - Otherwise, write the answer's text verbatim to `raw/<name>.json`. Keep it exactly as returned, with no summarising or reformatting.
    - If a call fails (for example the connector needs signing in again), write `{"error": "<message>"}` to its file and carry on. The other sources still update.
 
+   **Fallback tool.** A call may carry a `fallback` with its own `tool` and `input`. Use it only when the main `tool` is not among the session's tools (search for it first; for Shopify, the `run-analytics-query` tool is often not offered). Make the fallback call with its input exactly as given and save its answer under the same `save_as` name. If the fallback also fails (for example Shopify asks to sign in again), save `{"error": "..."}` as usual. For Shopify the fallback runs the same ShopifyQL through `graphql_query`, and `ingest.mjs` reads its reply the same way. If its answer has non-empty `parseErrors`, treat that as a failure.
+
    Meta answers come back with `next_actions`. These are suggestions for analysis, so ignore them. This job only collects data.
 
 3. **Ingest.**
