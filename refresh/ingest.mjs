@@ -89,6 +89,26 @@ try {
   sources.shopify = { ok: true };
 } catch (e) { sources.shopify = { ok: false, error: e.message }; }
 
+// --- Shopify orders (revenue from SALES_START) ---
+let salesStats = null;
+try {
+  if (!plan.salesStart) throw new Error("plan has no salesStart");
+  const files = rawFiles("shopify-orders-p");
+  if (!files.length) throw new Error("no shopify-orders result saved");
+  const parts = files.map((f) => {
+    const v = readRaw(f);
+    if (v && v.error) throw new Error(`${path.basename(f)}: ${JSON.stringify(v.error).slice(0, 200)}`);
+    return v;
+  });
+  const { days, stats } = R.shapeShopifyOrders(parts, plan.salesStart, today);
+  if (!stats.orders && !stats.skipped && parts.every((p) => !(p && p.data && p.data.orders))) throw new Error("Shopify orders reply unreadable");
+  for (const d of Object.keys(days)) day(d).sales = days[d];
+  salesStats = stats;
+} catch (e) {
+  const prev = sources.shopify && sources.shopify.ok ? "" : (sources.shopify.error + "; ");
+  sources.shopify = { ok: false, error: prev + "orders: " + e.message };
+}
+
 Object.assign(live.days, changed);
 // Drop anything after the last complete day (e.g. a partial "today" from an older run).
 for (const d of Object.keys(live.days)) if (d > today) delete live.days[d];
@@ -104,7 +124,8 @@ for (const d of Object.keys(changed).sort()) {
     meta_appointments: x.meta ? x.meta.adset.reduce((a, r) => a + r.meta_appointments, 0) : null,
     visits: x.ops ? Object.fromEntries(x.ops.map((r) => [r.store, r.total_visits])) : null,
     website_visitors: x.web ? x.web.visitors : null,
+    shopify_revenue: x.sales ? Object.fromEntries(Object.entries(x.sales.stores).map(([k, v]) => [k, Math.round(v.revenue)])) : null,
   };
 }
-console.log(JSON.stringify({ sources, summary }, null, 1));
+console.log(JSON.stringify({ sources, shopify_orders: salesStats, summary }, null, 1));
 if (!Object.values(sources).some((s) => s.ok)) process.exit(1);

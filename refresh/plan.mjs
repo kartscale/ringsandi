@@ -9,8 +9,8 @@ import { RAW, readLive, loadShaping, todayIST, addDays, eachDate } from "./lib.m
 const REFETCH_DAYS = 3;    // Meta keeps revising recent days
 const MAX_WINDOW_DAYS = 45;
 
-const { settings } = loadShaping();
-const { HIST_END, PUNE_SPLIT_START, META_ACCOUNT } = settings;
+const { settings, ordersQuery } = loadShaping();
+const { HIST_END, PUNE_SPLIT_START, META_ACCOUNT, SALES_START } = settings;
 const live = readLive();
 // The window ends yesterday (India time): only complete days are published.
 // `today` keeps its name because ingest.mjs reads it as the last day.
@@ -33,9 +33,16 @@ for (const d of eachDate(addDays(HIST_END, 1), today)) {
   const x = live.days[d];
   if ((!x || !x.web) && d < webStart) webStart = d;
 }
+// Shopify orders (revenue): same idea, from SALES_START on.
+let salesStart = metaStart;
+for (const d of eachDate(SALES_START, today)) {
+  const x = live.days[d];
+  if ((!x || !x.sales) && d < salesStart) salesStart = d;
+}
 const floor = addDays(today, -MAX_WINDOW_DAYS);
 metaStart = [metaStart, addDays(HIST_END, 1), floor].sort().pop();
 webStart = [webStart, addDays(HIST_END, 1), floor].sort().pop();
+salesStart = [salesStart, SALES_START, floor].sort().pop();
 zohoStart = [zohoStart, PUNE_SPLIT_START, floor].sort().pop();
 
 const cid = Array.from({ length: 20 }, () => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 62)]).join("");
@@ -79,10 +86,12 @@ calls.push(
     // ShopifyQL through the Admin GraphQL tool. parseShopify reads either reply.
     fallback: { tool: "mcp__Shopify__graphql_query",
       input: { query: `{ shopifyqlQuery(query: "FROM sessions SHOW online_store_visitors, sessions TIMESERIES day SINCE ${webStart} UNTIL ${today}") { parseErrors tableData { columns { name dataType } rows } } }` } } },
+  { tool: "mcp__Shopify__graphql_query", save_as: "shopify-orders", paged: "graphql",
+    input: { query: ordersQuery(salesStart, today), variables: {} } },
 );
 
 fs.rmSync(RAW, { recursive: true, force: true });
 fs.mkdirSync(RAW, { recursive: true });
-const plan = { today, metaStart, zohoStart, webStart, calls };
+const plan = { today, metaStart, zohoStart, webStart, salesStart, calls };
 fs.writeFileSync(path.join(RAW, "plan.json"), JSON.stringify(plan, null, 2));
 console.log(JSON.stringify(plan, null, 2));

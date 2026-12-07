@@ -20,6 +20,18 @@
     'Marketing Referals', 'Virtual Appointment'];
   var STORES = ['andheri', 'borivali', 'sadashivpeth', 'bundgarden', 'virtual'];
   var PUNE_STORES = ['sadashivpeth', 'bundgarden'];
+  // Revenue comes from Shopify orders from this day on (Zoho deal amounts before it).
+  var SALES_START = '2026-11-30';
+  // Shopify location ids (an order's store_location attribute) to dashboard stores.
+  // The online store has no dashboard store of its own, so it counts as Virtual.
+  var SHOPIFY_LOCATIONS = {
+    '111439315223': 'andheri',      // RINGS & I - Andheri West
+    '93959356695': 'borivali',      // RINGS & I - Borivali West
+    '113799889175': 'sadashivpeth', // RINGS & I - Pune
+    '119658381591': 'bundgarden',   // RINGS & I -Bund Garden Pune
+    '115569623319': 'virtual',      // RINGS & I - Virtual Store
+    '114690785559': 'virtual'       // RINGS & I - Online Store
+  };
   var PLACEMENT_LABELS = {
     feed: 'Feed', instagram_stories: 'Instagram Stories', instagram_reels: 'Instagram Reels',
     instagram_explore_grid_home: 'Explore home', instagram_explore: 'Explore', facebook_reels: 'Facebook Reels',
@@ -278,10 +290,74 @@
   }
 
   // ---------------------------------------------------------------- Shopify
+  function resParts(res) {
+    return [res.structuredContent || res.payload].concat((res.content || []).filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; }));
+  }
   async function fetchShopify(mcp, since, until) {
     var q = 'FROM sessions SHOW online_store_visitors, sessions TIMESERIES day SINCE ' + since + ' UNTIL ' + until;
-    var res = await mcp.callTool('Shopify', 'run-analytics-query', { query: q }, { cache: false });
-    return parseShopify([res.structuredContent || res.payload].concat((res.content || []).filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; })), since, until);
+    var res;
+    try { res = await mcp.callTool('Shopify', 'run-analytics-query', { query: q }, { cache: false }); }
+    catch (e) {
+      res = await mcp.callTool('Shopify', 'graphql_query', { query: '{ shopifyqlQuery(query: "' + q + '") { parseErrors tableData { columns { name dataType } rows } } }' }, { cache: false });
+    }
+    return parseShopify(resParts(res), since, until);
+  }
+
+  // Orders created in [since, until] (India time). Page with variables.after = pageInfo.endCursor.
+  function ordersQuery(since, until) {
+    return 'query($after: String) { orders(first: 50, after: $after, sortKey: CREATED_AT, query: "created_at:>=\'' + since +
+      'T00:00:00+05:30\' created_at:<=\'' + until + 'T23:59:59+05:30\'") { pageInfo { hasNextPage endCursor } ' +
+      'nodes { name createdAt cancelledAt test totalPriceSet { shopMoney { amount } } customAttributes { key value } ' +
+      'lineItems(first: 10) { nodes { customAttributes { key value } } } } } }';
+  }
+  function ordersPage(part) {
+    if (typeof part === 'string') { try { part = JSON.parse(part); } catch (e) { return null; } }
+    var o = part && (part.data ? part.data.orders : part.orders);
+    return o && Array.isArray(o.nodes) ? o : null;
+  }
+  async function fetchShopifyOrders(mcp, since, until) {
+    var pages = [], after = null;
+    for (var i = 0; i < 40; i++) {
+      var res = await mcp.callTool('Shopify', 'graphql_query', { query: ordersQuery(since, until), variables: after ? { after: after } : {} }, { cache: false });
+      var page = null; resParts(res).some(function (p) { return (page = ordersPage(p)); });
+      if (!page) throw new Error('Shopify orders: unreadable reply');
+      pages.push(page);
+      if (!page.pageInfo || !page.pageInfo.hasNextPage) break;
+      after = page.pageInfo.endCursor;
+    }
+    return shapeShopifyOrders(pages, since, until);
+  }
+
+  // Revenue per day and store from Shopify orders. An order's value is the sum of its
+  // line items' _total_payment_amount (the full order value; the order total is only
+  // the advance). Store = the order's store_location (where it was sold).
+  function shapeShopifyOrders(parts, since, until) {
+    var days = {}, stats = { orders: 0, skipped: 0, no_value: 0, no_store: 0 };
+    eachDate(since, until).forEach(function (d) {
+      var stores = {}; STORES.forEach(function (s) { stores[s] = { revenue: 0, orders: 0 }; });
+      days[d] = { stores: stores };
+    });
+    parts.forEach(function (p) {
+      var page = ordersPage(p); if (!page) return;
+      page.nodes.forEach(function (o) {
+        if (o.cancelledAt || o.test) { stats.skipped++; return; }
+        var d = new Date(new Date(o.createdAt).getTime() + 330 * 60000).toISOString().slice(0, 10);
+        if (!days[d]) return;
+        var attrs = {}; (o.customAttributes || []).forEach(function (a) { attrs[a.key] = a.value; });
+        var loc = String(attrs.store_location || attrs.pickup_location_id || '').split('/').pop();
+        var store = SHOPIFY_LOCATIONS[loc];
+        if (!store) { stats.no_store++; store = 'virtual'; }
+        var value = 0, found = false;
+        ((o.lineItems && o.lineItems.nodes) || []).forEach(function (li) {
+          (li.customAttributes || []).forEach(function (a) { if (a.key === '_total_payment_amount') { value += num(a.value); found = true; } });
+        });
+        if (!found) { stats.no_value++; value = num(o.totalPriceSet && o.totalPriceSet.shopMoney && o.totalPriceSet.shopMoney.amount); }
+        days[d].stores[store].revenue += value;
+        days[d].stores[store].orders++;
+        stats.orders++;
+      });
+    });
+    return { days: days, stats: stats };
   }
 
   // Finds daily visitors/sessions in a Shopify analytics reply, whatever its layout.
@@ -391,8 +467,12 @@
     // Garden's opening up to the history's end only the two Pune studios are.
     var opsAdd = [];
     opsDates.forEach(function (d) {
+      var sales = d >= SALES_START && liveDays[d].sales ? liveDays[d].sales.stores : null;
       liveDays[d].ops.forEach(function (r) {
-        if (d > HIST_END || PUNE_STORES.indexOf(r.store) >= 0) opsAdd.push(r);
+        if (!(d > HIST_END || PUNE_STORES.indexOf(r.store) >= 0)) return;
+        // From SALES_START, revenue is Shopify's full order value; conversions stay Zoho's.
+        if (sales) r = Object.assign({}, r, { revenue: Math.round(sales[r.store] ? sales[r.store].revenue : 0) });
+        opsAdd.push(r);
       });
     });
     var bundZero = function (d) {
@@ -550,7 +630,14 @@
     eachDate(PUNE_SPLIT_START, HIST_END).forEach(function (d) { if (!liveDays[d] || !liveDays[d].ops) zohoStart = d < zohoStart ? d : zohoStart; });
     metaStart = maxD(maxD(metaStart, addDays(HIST_END, 1)), addDays(today, -MAX_WINDOW_DAYS));
     zohoStart = maxD(maxD(zohoStart, PUNE_SPLIT_START), addDays(today, -MAX_WINDOW_DAYS));
-    var webStart = metaStart;
+    var webStart = metaStart, salesStart = metaStart;
+    eachDate(addDays(HIST_END, 1), today).forEach(function (d) {
+      var x = liveDays[d];
+      if (!x || !x.web) webStart = d < webStart ? d : webStart;
+      if (d >= SALES_START && (!x || !x.sales)) salesStart = d < salesStart ? d : salesStart;
+    });
+    webStart = maxD(maxD(webStart, addDays(HIST_END, 1)), addDays(today, -MAX_WINDOW_DAYS));
+    salesStart = maxD(maxD(salesStart, SALES_START), addDays(today, -MAX_WINDOW_DAYS));
 
     var now = new Date().toISOString(), changed = {}, newMonths = {}, sources = {};
     function dayRec(d) {
@@ -576,8 +663,11 @@
         return 'zoho';
       })(),
       (async function () {
-        var web = await fetchShopify(mcp, webStart, today);
-        Object.keys(web).forEach(function (d) { dayRec(d).web = web[d]; });
+        var both = await Promise.allSettled([fetchShopify(mcp, webStart, today), fetchShopifyOrders(mcp, salesStart, today)]);
+        if (both[0].status === 'fulfilled') { var web = both[0].value; Object.keys(web).forEach(function (d) { dayRec(d).web = web[d]; }); }
+        if (both[1].status === 'fulfilled') { var sd = both[1].value.days; Object.keys(sd).forEach(function (d) { dayRec(d).sales = sd[d]; }); }
+        var bad = both.map(function (r, i) { return r.status === 'rejected' ? ['visitors', 'orders'][i] + ': ' + ((r.reason && r.reason.message) || r.reason) : null; }).filter(Boolean);
+        if (bad.length) throw new Error(bad.join('; '));
         return 'shopify';
       })()
     ];
@@ -647,5 +737,7 @@
 
   // exposed for tests
   window.__RNI__ = { shapeMeta: shapeMeta, shapeZoho: shapeZoho, buildData: buildData, parseShopify: parseShopify,
-    settings: { HIST_END: HIST_END, PUNE_SPLIT_START: PUNE_SPLIT_START, META_ACCOUNT: META_ACCOUNT, PLACEMENT_LABELS: PLACEMENT_LABELS } };
+    shapeShopifyOrders: shapeShopifyOrders, ordersQuery: ordersQuery,
+    settings: { HIST_END: HIST_END, PUNE_SPLIT_START: PUNE_SPLIT_START, META_ACCOUNT: META_ACCOUNT, PLACEMENT_LABELS: PLACEMENT_LABELS,
+      SALES_START: SALES_START } };
 })();

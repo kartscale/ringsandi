@@ -977,7 +977,7 @@ html[data-theme="dark"] .creative-sparkline{background:rgba(59,130,246,0.18);}
           </tr></thead><tbody id="financeRegionBody"></tbody></table></div>
         </div>
         <div class="panel">
-          <div class="panel-head"><div><h3>Finance by store</h3><p>Revenue and visit volume per physical location (Ops report), for the selected date range.</p></div></div>
+          <div class="panel-head"><div><h3>Finance by store</h3><p>Revenue (Shopify orders from 30 Nov 2026, Zoho before) and visit volume per location, for the selected date range.</p></div></div>
           <div class="table-scroll"><table><thead><tr>
             <th>Store</th><th class="num"><span class="ops-fresh-slot"></span>Total Revenue</th><th class="num">Total Visits</th><th class="num">Total First Visits</th><th class="num">AOV</th>
           </tr></thead><tbody id="financeStoreBody"></tbody></table></div>
@@ -1632,7 +1632,7 @@ const KPI_SALES = [
   {key:'win_rate', label:'Win Rate', format:'pct', breakdown:'stores', tip:'Conversions ÷ Total Visits (all visits, not just first visits).'},
   {key:'conversions', label:'Orders', format:'num', breakdown:'stores'},
   {key:'aov', label:'AOV', format:'currency', breakdown:'stores', tip:'Average Order Value: Revenue ÷ Conversions.'},
-  {key:'revenue', label:'Est. Revenue booked', format:'currency', breakdown:'stores', tip:'Estimated order value from the Ops report, a real store reported figure, not a Meta based estimate.'},
+  {key:'revenue', label:'Revenue booked', format:'currency', breakdown:'stores', tip:'Full order value of Shopify orders (_total_payment_amount, not just the advance paid), credited to the store where the order was placed. Days before 30 Nov 2026 use the Zoho deal amount of converted visits.'},
 ];
 const KPI_COST = [
   {key:'cost_per_first_visit', label:'Cost of First Visit', format:'currency', breakdown:'regions', goodDir:'down', tip:'Meta spend ÷ Total First Visits. Lower is better — shown green when it falls vs the prior period.'},

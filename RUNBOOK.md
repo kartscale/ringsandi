@@ -26,11 +26,13 @@ Nobody who views the page needs access to any of the three apps.
    | `true` (Meta) | If the answer has `pagination.next_cursor`, call again with the same input plus `"cursor": "<next_cursor>"`. Repeat until there is no cursor. | `<save_as>-p1.json`, `-p2.json`, … |
    | `"coql"` (Zoho) | If `info.more_records` is true, call again with the query's `limit 0, 2000` changed to `limit 2000, 2000`, then `4000, 2000`, and so on. | `<save_as>-p1.json`, `-p2.json`, … |
    | `false` | One call. | `<save_as>.json` |
+   | `"graphql"` (Shopify orders) | If `data.orders.pageInfo.hasNextPage` is true, call again with the same `query` and `"variables": {"after": "<data.orders.pageInfo.endCursor>"}`. Repeat until it is false. | `<save_as>-p1.json`, `-p2.json`, … |
 
    How to save an answer:
    - If the tool says its output was saved to a file, copy that file to `raw/<name>.json` with `cp`. Do not retype it.
    - Otherwise, write the answer's text verbatim to `raw/<name>.json`. Keep it exactly as returned, with no summarising or reformatting.
    - If a call fails (for example the connector needs signing in again), write `{"error": "<message>"}` to its file and carry on. The other sources still update.
+
 
    **Fallback tool.** A call may carry a `fallback` with its own `tool` and `input`. Use it only when the main `tool` is not among the session's tools (search for it first; for Shopify, the `run-analytics-query` tool is often not offered). Make the fallback call with its input exactly as given and save its answer under the same `save_as` name. If the fallback also fails (for example Shopify asks to sign in again), save `{"error": "..."}` as usual. For Shopify the fallback runs the same ShopifyQL through `graphql_query`, and `ingest.mjs` reads its reply the same way. If its answer has non-empty `parseErrors`, treat that as a failure.
 
@@ -42,7 +44,7 @@ Nobody who views the page needs access to any of the three apps.
    node refresh/ingest.mjs
    ```
 
-   It prints `sources` (ok or error for each app) and a summary for each day up to yesterday: Meta spend, Meta appointments, visits per store, and website visitors. A source that failed keeps its previous days. Any day after yesterday is removed from `live.json`, so a partial day never stays on the dashboard. The script exits with an error only if all three failed.
+   It prints `sources` (ok or error for each app), `shopify_orders` (orders counted, skipped as cancelled/test, `no_value` = orders without `_total_payment_amount` that fell back to the order total, `no_store` = orders with an unknown store location that were counted as Virtual) and a summary for each day up to yesterday: Meta spend, Meta appointments, visits per store, website visitors and Shopify revenue per store. A source that failed keeps its previous days. Any day after yesterday is removed from `live.json`, so a partial day never stays on the dashboard. The script exits with an error only if all three failed.
 
 4. **Sanity check.** Before publishing, check the summary for these problems:
    - Spend of 0 on a past day, which usually means the Meta pages are incomplete.
@@ -69,6 +71,8 @@ Nobody who views the page needs access to any of the three apps.
    - yesterday's Meta spend, Meta appointments and total store visits
 
 ## Notes
+
+- **Revenue.** From 30 Nov 2026 (`SALES_START` in `refresh/live.js`) revenue, and so AOV and ROAS, comes from Shopify orders: the sum of each order's line-item `_total_payment_amount` (the full order value; the order total in Shopify is only the advance), credited to the store in the order's `store_location` attribute, on the order's creation date in India time. Cancelled and test orders are left out. Conversions are still counted from Zoho. Days before 30 Nov keep the Zoho deal amount. Store locations are mapped in `SHOPIFY_LOCATIONS` in `refresh/live.js`; the Online Store counts as Virtual. If `no_store` is above 0 in the summary, a new Shopify location needs adding there.
 
 - The data shaping lives in `refresh/live.js`, the same code the Claude artifact version runs, so both show the same numbers.
 - `refresh/template/history.json` holds everything up to 29 Nov 2026 and does not change. `refresh/template/dashboard.html` is the page itself, with a placeholder where the data goes. `refresh/state/live.json` holds everything after 29 Nov, plus the Pune store split from 21 Nov.
