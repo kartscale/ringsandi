@@ -1632,7 +1632,7 @@ const KPI_MARKETING = [
 const KPI_SALES = [
   {key:'win_rate', label:'Win Rate', format:'pct', breakdown:'stores', tip:'Customers ÷ Total Visits (all visits, not just first visits).'},
   {key:'conversions', label:'Customers', format:'num', breakdown:'stores', tip:'Customers who bought: visits marked converted in Zoho CRM.'},
-  {key:'orders', label:'Orders', format:'num', breakdown:'stores', tip:'Shopify orders placed (cancelled and test orders excluded), credited to the store where the order was placed. Counted from 30 Nov 2026; earlier days have no order count.'},
+  {key:'orders', label:'Orders', format:'num', breakdown:'stores', tip:'Shopify orders placed (cancelled and test orders excluded), credited to the store where the order was placed. Shopify order data starts 30 Nov 2026; before that, Orders equals Customers.'},
   {key:'aov', label:'AOV', format:'currency', breakdown:'stores', tip:'Average Order Value: Revenue ÷ Customers.'},
   {key:'revenue', label:'Revenue booked', format:'currency', breakdown:'stores', tip:'Full order value of Shopify orders (_total_payment_amount, not just the advance paid), credited to the store where the order was placed. Days before 30 Nov 2026 use the Zoho deal amount of converted visits.'},
 ];

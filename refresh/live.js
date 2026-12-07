@@ -490,6 +490,11 @@
       if (r.date > HIST_END) return false;
       return PUNE_STORES.indexOf(r.store) < 0;
     }, opsAdd.concat(zeros));
+    // Days without Shopify order data (before SALES_START, or a day whose orders
+    // haven't been fetched yet) show Orders = Customers (Zoho conversions).
+    D.daily_ops = D.daily_ops.map(function (r) {
+      return typeof r.orders === 'number' ? r : Object.assign({}, r, { orders: r.conversions || 0 });
+    });
     replace('daily_appointments_total', function (r) { return !(r.date > HIST_END && oset[r.date]); },
       opsDates.filter(function (d) { return d > HIST_END; }).map(function (d) { return { date: d, appointments: liveDays[d].appts }; }));
 
