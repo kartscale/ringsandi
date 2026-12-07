@@ -736,11 +736,11 @@ html[data-theme="dark"] .creative-sparkline{background:rgba(59,130,246,0.18);}
     <div class="tab-content" id="tab-stores">
       <div class="panel">
         <div class="panel-head"><div><h3>Region comparison</h3><p>Mumbai spend below is winning campaigns only (testing budget excluded). Ops metrics are real per store totals rolled up by region. Small figures under each number show change vs the prior period when comparison is on.</p></div></div>
-        <div class="table-scroll"><table><thead><tr><th>Region</th><th class="num">Spend (Winning)</th><th class="num"><span class="ops-fresh-slot"></span>Appointments Booked</th><th class="num">Appt &rarr; Visit %</th><th class="num">Visits from Appt</th><th class="num">Direct Walkins (Paid)</th><th class="num">Direct Walkins (Organic)</th><th class="num">Total Visits</th><th class="num">First Visits</th><th class="num">Repeat Visits</th><th class="num">Conversions</th><th class="num">Revenue</th><th class="num">Cost / First Visit</th></tr></thead><tbody id="regionTableBody"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th>Region</th><th class="num">Spend (Winning)</th><th class="num"><span class="ops-fresh-slot"></span>Appointments Booked</th><th class="num">Appt &rarr; Visit %</th><th class="num">Visits from Appt</th><th class="num">Direct Walkins (Paid)</th><th class="num">Direct Walkins (Organic)</th><th class="num">Total Visits</th><th class="num">First Visits</th><th class="num">Repeat Visits</th><th class="num">Customers</th><th class="num">Orders</th><th class="num">Revenue</th><th class="num">Cost / First Visit</th></tr></thead><tbody id="regionTableBody"></tbody></table></div>
       </div>
       <div class="panel">
         <div class="panel-head"><div><h3>Store level breakdown</h3><p>Every location individually, for the selected range (Mumbai's shared Meta spend is not split further, only ops metrics are shown per store)</p></div></div>
-        <div class="table-scroll"><table><thead><tr><th>Store</th><th class="num"><span class="ops-fresh-slot"></span>Appointments Booked</th><th class="num">Appt &rarr; Visit %</th><th class="num">Visits from Appt</th><th class="num">Direct Walkins (Paid)</th><th class="num">Direct Walkins (Organic)</th><th class="num">Total Visits</th><th class="num">First Visits</th><th class="num">Repeat Visits</th><th class="num">Conversions</th><th class="num">Revenue</th></tr></thead><tbody id="storeTableBody"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th>Store</th><th class="num"><span class="ops-fresh-slot"></span>Appointments Booked</th><th class="num">Appt &rarr; Visit %</th><th class="num">Visits from Appt</th><th class="num">Direct Walkins (Paid)</th><th class="num">Direct Walkins (Organic)</th><th class="num">Total Visits</th><th class="num">First Visits</th><th class="num">Repeat Visits</th><th class="num">Customers</th><th class="num">Orders</th><th class="num">Revenue</th></tr></thead><tbody id="storeTableBody"></tbody></table></div>
       </div>
       <div class="panel">
         <div class="panel-head"><div><h3>Virtual audience breakdown</h3><p>Virtual store spend split by audience &mdash; ads tagged "NRI" in the ad name vs everything else (Domestic), for the selected range</p></div></div>
@@ -973,7 +973,7 @@ html[data-theme="dark"] .creative-sparkline{background:rgba(59,130,246,0.18);}
             </div>
           </div>
           <div class="table-scroll"><table><thead><tr>
-            <th>Region</th><th class="num">Spend</th><th class="num">Cost / Visit</th><th class="num">OAC</th><th class="num">Conversions</th>
+            <th>Region</th><th class="num">Spend</th><th class="num">Cost / Visit</th><th class="num">OAC</th><th class="num">Customers</th>
           </tr></thead><tbody id="financeRegionBody"></tbody></table></div>
         </div>
         <div class="panel">
@@ -1303,10 +1303,10 @@ function fmtCurrency(n){ if(n===null||n===undefined||isNaN(n)) return '—'; ret
 // formatted number (including its comma separators), e.g. 10,000 -> ######, so the redaction
 // still hints at scale without revealing the actual figure.
 const MASKED_METRIC_KEYS_0301 = ['spend','spend_winning','spend_testing','cost_per_walkin','cost_per_conversion',
-  'conversions','total_visits','total_first_visits','first_visits','website_visitors',
+  'conversions','orders','total_visits','total_first_visits','first_visits','website_visitors',
   'appointments_booked','appointments_scheduled','appointments_tracker','walkins','direct_walkins','meta_appointments',
   'revenue'];
-const MASKED_METRIC_KEYS_8352 = ['revenue','conversions','aov','roas','cost_per_conversion'];
+const MASKED_METRIC_KEYS_8352 = ['revenue','conversions','orders','aov','roas','cost_per_conversion'];
 // Returns the masked-key list for the currently logged in PIN, or null if that PIN sees
 // everything unmasked. Every masking decision in the dashboard (values, deltas, charts,
 // notifications, the chat assistant) should route through this single function so a PIN's
@@ -1399,7 +1399,7 @@ function escJs(s){ return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
 /* ---------- Data ---------- */
 const DATA = /*__DATA__*/null;
 
-const OPS_KEYS = ['appointments_booked','visits_from_appointment','direct_walkins_marketing','direct_walkins_organic','direct_walkins','total_visits','total_first_visits','conversions','revenue','crm_first_walkins','crm_first_appt_to_visit'];
+const OPS_KEYS = ['appointments_booked','visits_from_appointment','direct_walkins_marketing','direct_walkins_organic','direct_walkins','total_visits','total_first_visits','conversions','orders','revenue','crm_first_walkins','crm_first_appt_to_visit'];
 const SPEND_KEYS = ['spend','impressions','link_clicks','meta_appointments','reach','video_views'];
 
 function zeroObj(keys){ const o={}; keys.forEach(k=>o[k]=0); return o; }
@@ -1553,6 +1553,7 @@ function getMetricValue(key, storeList, regionList, start, end, subTypeFilter){
     case 'total_first_visits': return ops.total_first_visits;
     case 'repeat_visits': return ops.repeat_visits;
     case 'conversions': return ops.conversions;
+    case 'orders': return ops.orders;
     case 'revenue': return ops.revenue;
     case 'win_rate': return ops.total_visits ? (ops.conversions/ops.total_visits*100) : 0;
     case 'spend': { const s = sumSpendRange(regionList,start,end,subTypeFilter); return s.spend; }
@@ -1629,15 +1630,16 @@ const KPI_MARKETING = [
   {key:'direct_walkins_organic', label:'Direct Walkins (Organic)', format:'num', breakdown:'stores', tip:'Organic walk ins, no appointment booked.'},
 ];
 const KPI_SALES = [
-  {key:'win_rate', label:'Win Rate', format:'pct', breakdown:'stores', tip:'Conversions ÷ Total Visits (all visits, not just first visits).'},
-  {key:'conversions', label:'Orders', format:'num', breakdown:'stores'},
-  {key:'aov', label:'AOV', format:'currency', breakdown:'stores', tip:'Average Order Value: Revenue ÷ Conversions.'},
+  {key:'win_rate', label:'Win Rate', format:'pct', breakdown:'stores', tip:'Customers ÷ Total Visits (all visits, not just first visits).'},
+  {key:'conversions', label:'Customers', format:'num', breakdown:'stores', tip:'Customers who bought: visits marked converted in Zoho CRM.'},
+  {key:'orders', label:'Orders', format:'num', breakdown:'stores', tip:'Shopify orders placed (cancelled and test orders excluded), credited to the store where the order was placed. Counted from 30 Nov 2026; earlier days have no order count.'},
+  {key:'aov', label:'AOV', format:'currency', breakdown:'stores', tip:'Average Order Value: Revenue ÷ Customers.'},
   {key:'revenue', label:'Revenue booked', format:'currency', breakdown:'stores', tip:'Full order value of Shopify orders (_total_payment_amount, not just the advance paid), credited to the store where the order was placed. Days before 30 Nov 2026 use the Zoho deal amount of converted visits.'},
 ];
 const KPI_COST = [
   {key:'cost_per_first_visit', label:'Cost of First Visit', format:'currency', breakdown:'regions', goodDir:'down', tip:'Meta spend ÷ Total First Visits. Lower is better — shown green when it falls vs the prior period.'},
   {key:'roas', label:'ROAS', format:'ratio', breakdown:'regions', tip:'Revenue ÷ Meta spend (winning + testing).'},
-  {key:'cost_per_conversion', label:'OAC', format:'currency', breakdown:'regions', goodDir:'down', tip:'Order Acquisition Cost: Meta spend ÷ Conversions. Lower is better — shown green when it falls vs the prior period. Named for orders, not unique customers, since Conversions here tracks orders.'},
+  {key:'cost_per_conversion', label:'OAC', format:'currency', breakdown:'regions', goodDir:'down', tip:'Order Acquisition Cost: Meta spend ÷ Customers. Lower is better — shown green when it falls vs the prior period.'},
   {key:'winning_blended_cpm', label:'Winning Blended CPM', format:'currency', breakdown:'regions', goodDir:'down', tip:'Cost per 1,000 impressions, winning campaigns only, testing budget excluded. Uses Meta’s deduplicated blended report for the full account when available.'},
 ];
 const ALL_KPIS = KPI_MARKETING.concat(KPI_SALES, KPI_COST);
@@ -1886,7 +1888,7 @@ function renderFunnelChart(){
     {key:'website_visitors', label:'Website Visitors', val: web.visitors},
     {key:'appointments_booked', label:'Appointments Booked', val: ops.appointments_booked},
     {key:'total_visits', label:'Total Visits', val: ops.total_visits},
-    {key:'conversions', label:'Conversions', val: ops.conversions},
+    {key:'conversions', label:'Customers', val: ops.conversions},
   ];
   // A masked funnel stage is dropped entirely rather than shown with a
   // redacted number — the bar height and % label are both derived directly
@@ -1938,7 +1940,7 @@ function renderRegionSnapshot(){
       + '<div class="region-metric"><span>Spend (Winning)</span><b>'+fmtCurrency(spend.spend)+'</b></div>'
       + '<div class="region-metric"><span>Appointments Booked</span><b>'+fi+fmtNum(ops.appointments_booked)+'</b></div>'
       + '<div class="region-metric"><span>Total Visits</span><b>'+fi+fmtNum(ops.total_visits)+'</b></div>'
-      + '<div class="region-metric"><span>Conversions</span><b>'+fi+fmtMoneyKey(ops.conversions,'conversions','num')+'</b></div>'
+      + '<div class="region-metric"><span>Customers</span><b>'+fi+fmtMoneyKey(ops.conversions,'conversions','num')+'</b></div>'
       + '<div class="region-metric"><span>Revenue</span><b>'+fi+fmtMoneyKey(ops.revenue,'revenue','currency')+'</b></div>'
       + '<div class="region-metric"><span>Cost / First Visit</span><b>'+fi+fmtCurrency(cpfv)+'</b></div>'
       + '</div>';
@@ -1962,6 +1964,7 @@ function renderRegionTable(){
   const tbody = document.getElementById('regionTableBody');
   const prior = priorRangeFor(state.start, state.end);
   const conversionsMasked = isMetricMasked('conversions');
+  const ordersMasked = isMetricMasked('orders');
   const revenueMasked = isMetricMasked('revenue');
   let html = '';
   const regions = ['pune','mumbai','virtual'];
@@ -1991,6 +1994,7 @@ function renderRegionTable(){
       + '<td class="num">'+fmtNum(ops.total_first_visits)+deltaSub(ops.total_first_visits,opsPrior.total_first_visits)+'</td>'
       + '<td class="num">'+fmtNum(ops.repeat_visits)+deltaSub(ops.repeat_visits,opsPrior.repeat_visits)+'</td>'
       + '<td class="num">'+fmtMoneyKey(ops.conversions,'conversions','num')+deltaSub(ops.conversions,opsPrior.conversions,undefined,conversionsMasked)+'</td>'
+      + '<td class="num">'+fmtMoneyKey(ops.orders,'orders','num')+deltaSub(ops.orders,opsPrior.orders,undefined,ordersMasked)+'</td>'
       + '<td class="num">'+fmtMoneyKey(ops.revenue,'revenue','currency')+deltaSub(ops.revenue,opsPrior.revenue,undefined,revenueMasked)+'</td>'
       + '<td class="num">'+fmtCurrency(cpfv)+deltaSub(cpfv,cpfvPrior,'down')+'</td>'
       + '</tr>';
@@ -2010,6 +2014,7 @@ function renderRegionTable(){
     + '<td class="num">'+fmtNum(totalOps.total_first_visits)+deltaSub(totalOps.total_first_visits,totalOpsPrior.total_first_visits)+'</td>'
     + '<td class="num">'+fmtNum(totalOps.repeat_visits)+deltaSub(totalOps.repeat_visits,totalOpsPrior.repeat_visits)+'</td>'
     + '<td class="num">'+fmtMoneyKey(totalOps.conversions,'conversions','num')+deltaSub(totalOps.conversions,totalOpsPrior.conversions,undefined,conversionsMasked)+'</td>'
+    + '<td class="num">'+fmtMoneyKey(totalOps.orders,'orders','num')+deltaSub(totalOps.orders,totalOpsPrior.orders,undefined,ordersMasked)+'</td>'
     + '<td class="num">'+fmtMoneyKey(totalOps.revenue,'revenue','currency')+deltaSub(totalOps.revenue,totalOpsPrior.revenue,undefined,revenueMasked)+'</td>'
     + '<td class="num">'+fmtCurrency(totCpfv)+deltaSub(totCpfv,totCpfvPrior,'down')+'</td>'
     + '</tr>';
@@ -2019,6 +2024,7 @@ function renderStoreTable(){
   const tbody = document.getElementById('storeTableBody');
   const prior = priorRangeFor(state.start, state.end);
   const conversionsMasked = isMetricMasked('conversions');
+  const ordersMasked = isMetricMasked('orders');
   const revenueMasked = isMetricMasked('revenue');
   let html = '';
   STORE_ORDER.forEach(store => {
@@ -2036,6 +2042,7 @@ function renderStoreTable(){
       + '<td class="num">'+fmtNum(ops.total_first_visits)+deltaSub(ops.total_first_visits,opsPrior.total_first_visits)+'</td>'
       + '<td class="num">'+fmtNum(ops.repeat_visits)+deltaSub(ops.repeat_visits,opsPrior.repeat_visits)+'</td>'
       + '<td class="num">'+fmtMoneyKey(ops.conversions,'conversions','num')+deltaSub(ops.conversions,opsPrior.conversions,undefined,conversionsMasked)+'</td>'
+      + '<td class="num">'+fmtMoneyKey(ops.orders,'orders','num')+deltaSub(ops.orders,opsPrior.orders,undefined,ordersMasked)+'</td>'
       + '<td class="num">'+fmtMoneyKey(ops.revenue,'revenue','currency')+deltaSub(ops.revenue,opsPrior.revenue,undefined,revenueMasked)+'</td>'
       + '</tr>';
   });
@@ -2104,7 +2111,7 @@ function downloadFinanceExcel(){
   const storeRows = financeStoreRows().map(r => [DATA.stores[r.store].label, r.revenue.toFixed(2), r.total_visits, r.total_first_visits, r.aov===null?'':r.aov.toFixed(2)]);
   const lines = [];
   lines.push('Finance by region ('+state.start+' to '+state.end+')');
-  lines.push(toCsv(['Region','Spend','Cost / Visit','OAC','Conversions'], regionRows));
+  lines.push(toCsv(['Region','Spend','Cost / Visit','OAC','Customers'], regionRows));
   lines.push('');
   lines.push('Finance by store ('+state.start+' to '+state.end+')');
   lines.push(toCsv(['Store','Total Revenue','Total Visits','Total First Visits','AOV'], storeRows));
@@ -3171,7 +3178,7 @@ const DAILY_METRICS = [
   {key:'walkins', label:'Walkins', format:'num'},
   {key:'total_visits', label:'Total Visits', format:'num'},
   {key:'first_visits', label:'Total First Visits', format:'num'},
-  {key:'conversions', label:'Conversions', format:'num'},
+  {key:'conversions', label:'Customers', format:'num'},
   {key:'cost_per_first_visit', label:'Cost / First Visit', format:'currency'},
 ];
 // PIN 0301 sees the Daily breakdown / Period totals tables reduced to just
@@ -3674,7 +3681,7 @@ function marketingRootCause(metric, scope, periodA, periodB, subTypeFilter, over
   mechanisms.sort((a,b) => (a.strength==='strong'?0:1) - (b.strength==='strong'?0:1));
   return mechanisms;
 }
-const ADDITIVE_OPS_KEYS = ['appointments_booked','visits_from_appointment','direct_walkins','total_visits','total_first_visits','conversions','revenue','crm_first_walkins'];
+const ADDITIVE_OPS_KEYS = ['appointments_booked','visits_from_appointment','direct_walkins','total_visits','total_first_visits','conversions','orders','revenue','crm_first_walkins'];
 function opsRootCause(metric, scope, periodA, periodB){
   const mechanisms = [];
   // Store level driver: which store actually accounts for most of the move.
@@ -3732,7 +3739,7 @@ function opsRootCause(metric, scope, periodA, periodB){
   } else if(metric.key === 'revenue'){
     const convChange = pctChange(opsA.conversions, opsB.conversions);
     const aovA = opsA.conversions ? null : null; // AOV isn't in ops directly; approximate via revenue/conversions if available upstream
-    if(convChange !== null) mechanisms.push({strength: Math.abs(convChange)>=15?'strong':'moderate', text: 'Conversions moved '+fmtDelta(convChange)+' over the same comparison, which revenue is estimated directly from.'});
+    if(convChange !== null) mechanisms.push({strength: Math.abs(convChange)>=15?'strong':'moderate', text: 'Customers moved '+fmtDelta(convChange)+' over the same comparison, which revenue is estimated directly from.'});
   } else if(metric.key === 'direct_walkins'){
     const spendA = sumSpendRange(scope.regionList, periodA.start, periodA.end, 'all').spend;
     const spendB = sumSpendRange(scope.regionList, periodB.start, periodB.end, 'all').spend;
@@ -4356,7 +4363,8 @@ const METRIC_DICT = [
   {aliases:['total first visits','first visits'], key:'total_first_visits', format:'num', label:'Total First Visits'},
   {aliases:['repeat visits'], key:'repeat_visits', format:'num', label:'Repeat Visits'},
   {aliases:['total visits','visits'], key:'total_visits', format:'num', label:'Total Visits'},
-  {aliases:['conversions','sales','conversion'], key:'conversions', format:'num', label:'Conversions'},
+  {aliases:['customers','conversions','conversion','converted customers'], key:'conversions', format:'num', label:'Customers'},
+  {aliases:['orders','order count','shopify orders','sales'], key:'orders', format:'num', label:'Orders'},
   {aliases:['revenue'], key:'revenue', format:'currency', label:'Revenue'},
   {aliases:['average order value','aov'], key:'aov', format:'currency', label:'AOV'},
   {aliases:['return on ad spend','roas'], key:'roas', format:'ratio', label:'ROAS'},
@@ -5116,8 +5124,8 @@ const REPORT_DIMENSIONS = {
   campaign: { label:'Campaign', metrics:['spend','spend_winning','spend_testing','impressions','reach','link_clicks','ctr','cpm','meta_appointments','cost_per_appointment'], hasSubType:true },
   adset:    { label:'Ad set', metrics:['spend','spend_winning','spend_testing','impressions','reach','link_clicks','ctr','cpm','meta_appointments','cost_per_appointment'], hasSubType:true },
   creative: { label:'Creative', metrics:['spend','spend_winning','spend_testing','impressions','link_clicks','ctr','hook_rate','meta_appointments','cost_per_appointment','live_since','days_live'], hasStatus:true, hasSearchFilter:true },
-  store:    { label:'Store', metrics:['appointments_booked','appt_to_visit_pct','visits_from_appointment','direct_walkins_marketing','direct_walkins_organic','total_visits','total_first_visits','repeat_visits','conversions','revenue','aov','win_rate'], hasStoreFilter:true },
-  region:   { label:'Region', metrics:['spend','spend_winning','spend_testing','impressions','link_clicks','ctr','cpm','meta_appointments','cost_per_appointment','appointments_booked','appt_to_visit_pct','visits_from_appointment','direct_walkins_marketing','direct_walkins_organic','total_visits','total_first_visits','repeat_visits','conversions','revenue','cost_per_first_visit','cost_per_conversion','cost_per_walkin','win_rate','aov','roas'], hasSubType:true, hasRegionFilter:true },
+  store:    { label:'Store', metrics:['appointments_booked','appt_to_visit_pct','visits_from_appointment','direct_walkins_marketing','direct_walkins_organic','total_visits','total_first_visits','repeat_visits','conversions','orders','revenue','aov','win_rate'], hasStoreFilter:true },
+  region:   { label:'Region', metrics:['spend','spend_winning','spend_testing','impressions','link_clicks','ctr','cpm','meta_appointments','cost_per_appointment','appointments_booked','appt_to_visit_pct','visits_from_appointment','direct_walkins_marketing','direct_walkins_organic','total_visits','total_first_visits','repeat_visits','conversions','orders','revenue','cost_per_first_visit','cost_per_conversion','cost_per_walkin','win_rate','aov','roas'], hasSubType:true, hasRegionFilter:true },
   // Every metric tracked on the Goal tab's Pacing table, one row per Goal
   // Metric (Spend, Reach, Appointments Booked, ...) rather than per campaign/
   // creative/etc — see computeGoalReportResult() below, which is a dedicated
@@ -5149,7 +5157,8 @@ const REPORT_METRIC_META = {
   total_visits: {label:'Total Visits', format:'num'},
   total_first_visits: {label:'Total First Visits', format:'num'},
   repeat_visits: {label:'Repeat Visits', format:'num'},
-  conversions: {label:'Conversions', format:'num'},
+  conversions: {label:'Customers', format:'num'},
+  orders: {label:'Orders', format:'num'},
   revenue: {label:'Revenue', format:'currency'},
   website_visitors: {label:'Website Visitors', format:'num'},
   cost_per_first_visit: {label:'Cost / First Visit', format:'currency'},
@@ -5201,6 +5210,7 @@ const REPORT_METRIC_FORMULAS = {
   total_first_visits: raw => raw.total_first_visits,
   repeat_visits: raw => Math.max(raw.total_visits - raw.total_first_visits, 0),
   conversions: raw => raw.conversions,
+  orders: raw => raw.orders,
   revenue: raw => raw.revenue,
   website_visitors: raw => raw.website_visitors,
   cost_per_first_visit: raw => raw.total_first_visits ? raw.spend/raw.total_first_visits : null,
@@ -5229,7 +5239,7 @@ function reportRawAgg(){
   return {spend:0, spend_winning:0, spend_testing:0, impressions:0, reach:0, link_clicks:0, meta_appointments:0, video_views:0,
     appointments_booked:0, visits_from_appointment:0, direct_walkins:0, direct_walkins_marketing:0,
     direct_walkins_organic:0, total_visits:0,
-    total_first_visits:0, conversions:0, revenue:0, website_visitors:0};
+    total_first_visits:0, conversions:0, orders:0, revenue:0, website_visitors:0};
 }
 // The set of ticked metric keys is kept as its own bit of module state
 // rather than re-read from the checkbox DOM on every render — simpler and
@@ -5365,7 +5375,7 @@ function storeDayRows(storeFilter, start, end){
   dateRangeList(start, end).forEach(date => {
     stores.forEach(store => {
       const ops = sumOpsRange([store], date, date);
-      rows.push({entity: DATA.stores[store].label, date, raw: Object.assign(reportRawAgg(), {appointments_booked:ops.appointments_booked, visits_from_appointment:ops.visits_from_appointment, direct_walkins:ops.direct_walkins, direct_walkins_marketing:ops.direct_walkins_marketing, direct_walkins_organic:ops.direct_walkins_organic, total_visits:ops.total_visits, total_first_visits:ops.total_first_visits, conversions:ops.conversions, revenue:ops.revenue})});
+      rows.push({entity: DATA.stores[store].label, date, raw: Object.assign(reportRawAgg(), {appointments_booked:ops.appointments_booked, visits_from_appointment:ops.visits_from_appointment, direct_walkins:ops.direct_walkins, direct_walkins_marketing:ops.direct_walkins_marketing, direct_walkins_organic:ops.direct_walkins_organic, total_visits:ops.total_visits, total_first_visits:ops.total_first_visits, conversions:ops.conversions, orders:ops.orders, revenue:ops.revenue})});
     });
   });
   return rows;
@@ -5384,7 +5394,7 @@ function regionDayRows(regionList, regionFilter, subType, start, end){
       // meaningful together regardless of what that filter is set to.
       const spendWinning = sumSpendRange([region], date, date, 'winning');
       const spendTesting = sumSpendRange([region], date, date, 'testing');
-      rows.push({entity: REGION_LABEL[region], date, raw: Object.assign(reportRawAgg(), {spend:spend.spend, spend_winning:spendWinning.spend, spend_testing:spendTesting.spend, impressions:spend.impressions, link_clicks:spend.link_clicks, meta_appointments:spend.meta_appointments, appointments_booked:ops.appointments_booked, visits_from_appointment:ops.visits_from_appointment, direct_walkins:ops.direct_walkins, direct_walkins_marketing:ops.direct_walkins_marketing, direct_walkins_organic:ops.direct_walkins_organic, total_visits:ops.total_visits, total_first_visits:ops.total_first_visits, conversions:ops.conversions, revenue:ops.revenue})});
+      rows.push({entity: REGION_LABEL[region], date, raw: Object.assign(reportRawAgg(), {spend:spend.spend, spend_winning:spendWinning.spend, spend_testing:spendTesting.spend, impressions:spend.impressions, link_clicks:spend.link_clicks, meta_appointments:spend.meta_appointments, appointments_booked:ops.appointments_booked, visits_from_appointment:ops.visits_from_appointment, direct_walkins:ops.direct_walkins, direct_walkins_marketing:ops.direct_walkins_marketing, direct_walkins_organic:ops.direct_walkins_organic, total_visits:ops.total_visits, total_first_visits:ops.total_first_visits, conversions:ops.conversions, orders:ops.orders, revenue:ops.revenue})});
     });
   });
   return rows;

@@ -471,7 +471,9 @@
       liveDays[d].ops.forEach(function (r) {
         if (!(d > HIST_END || PUNE_STORES.indexOf(r.store) >= 0)) return;
         // From SALES_START, revenue is Shopify's full order value; conversions stay Zoho's.
-        if (sales) r = Object.assign({}, r, { revenue: Math.round(sales[r.store] ? sales[r.store].revenue : 0) });
+        // Orders = Shopify orders placed (shown beside Customers = Zoho conversions).
+        if (sales) r = Object.assign({}, r, { revenue: Math.round(sales[r.store] ? sales[r.store].revenue : 0),
+          orders: sales[r.store] ? sales[r.store].orders : 0 });
         opsAdd.push(r);
       });
     });
