@@ -77,5 +77,6 @@ Nobody who views the page needs access to any of the three apps.
 - The data shaping lives in `refresh/live.js`, the same code the Claude artifact version runs, so both show the same numbers.
 - `refresh/template/history.json` holds everything up to 29 Nov 2026 and does not change. `refresh/template/dashboard.html` is the page itself, with a placeholder where the data goes. `refresh/state/live.json` holds everything after 29 Nov, plus the Pune store split from 21 Nov.
 - To change the page itself (layout, PINs, tabs), edit `refresh/template/dashboard.html`. Editing `index.html` is pointless because it is overwritten every morning.
+- **Appointments Scheduled** (Zoho meetings of type Appointment, by start date) leaves out meetings with status `Cancelled` and meetings whose title contains "test" (any case). A test appointment is also left out of visits. Days up to 29 Nov 2026 in `history.json` (and Mumbai stores before then) keep their original numbers.
 - Meta appointments count only the booking conversion. Awareness ad sets, which report ThruPlays as their "result", count as 0.
 - To change stores, campaign exclusions or region rules, edit `refresh/live.js` and the `classify` block in `refresh/template/history.json`.

@@ -75,7 +75,7 @@ for (const m of [...new Set([metaStart.slice(0, 7), today.slice(0, 7)])]) {
 }
 calls.push(
   { tool: "mcp__Zoho_CRM__executeCOQLQuery", save_as: "zoho-events", paged: "coql",
-    input: { body: { select_query: `select Start_DateTime, ZBooking_Workspace, ZBooking_Visit_Type, Meeting_Status, Converted, ZBooking_Lead_Channel, Deal_Amount from Events where Start_DateTime ${range} limit 0, 2000` } } },
+    input: { body: { select_query: `select Start_DateTime, ZBooking_Workspace, ZBooking_Visit_Type, Meeting_Status, Converted, ZBooking_Lead_Channel, Deal_Amount, Event_Title from Events where Start_DateTime ${range} limit 0, 2000` } } },
   { tool: "mcp__Zoho_CRM__executeCOQLQuery", save_as: "zoho-created", paged: "coql",
     input: { body: { select_query: `select Created_Time from Events where ((Created_Time ${range}) and ZBooking_Visit_Type = 'Appointment') limit 0, 2000` } } },
   { tool: "mcp__Zoho_CRM__executeCOQLQuery", save_as: "zoho-firsts", paged: "coql",

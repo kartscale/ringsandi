@@ -233,7 +233,7 @@
   async function fetchZoho(mcp, since, until) {
     var range = "between '" + since + "T00:00:00+05:30' and '" + until + "T23:59:59+05:30'";
     var events = await coqlAll(mcp, 'select Start_DateTime, ZBooking_Workspace, ZBooking_Visit_Type, Meeting_Status, Converted, ' +
-      'ZBooking_Lead_Channel, Deal_Amount from Events where Start_DateTime ' + range);
+      'ZBooking_Lead_Channel, Deal_Amount, Event_Title from Events where Start_DateTime ' + range);
     var created = await coqlAll(mcp, "select Created_Time from Events where ((Created_Time " + range + ") and ZBooking_Visit_Type = 'Appointment')");
     var firsts = await coqlAll(mcp, 'select SV_First_Date, SV_ORG_Workspace, SV_ORG_Visit_Type from Contacts where SV_First_Date ' + range);
     return { events: events, created: created, firsts: firsts };
@@ -259,6 +259,9 @@
       if (!days[d] || !s) return;
       var row = days[d].ops[s], done = m.Meeting_Status === 'Completed';
       if (m.ZBooking_Visit_Type === 'Appointment') {
+        // Appointments Scheduled leaves out cancelled meetings and test bookings
+        // (title containing "test", any case).
+        if (m.Meeting_Status === 'Cancelled' || /test/i.test(m.Event_Title || '')) return;
         row.appointments_booked++;
         if (done) row.visits_from_appointment++;
       } else if (done) {
