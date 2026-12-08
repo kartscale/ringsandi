@@ -7,6 +7,7 @@ import path from "node:path";
 import { RAW, readLive, loadShaping, todayIST, addDays, eachDate } from "./lib.mjs";
 
 const REFETCH_DAYS = 3;    // Meta keeps revising recent days
+const ZOHO_REFETCH_DAYS = 14; // stores log visits in Zoho days late
 const MAX_WINDOW_DAYS = 45;
 
 const { settings, ordersQuery } = loadShaping();
@@ -17,7 +18,7 @@ const live = readLive();
 const today = process.argv[2] || addDays(todayIST(), -1);
 
 let metaStart = addDays(today, -(REFETCH_DAYS - 1));
-let zohoStart = metaStart;
+let zohoStart = addDays(today, -(ZOHO_REFETCH_DAYS - 1));
 for (const d of eachDate(addDays(HIST_END, 1), today)) {
   const x = live.days[d];
   if ((!x || !x.meta) && d < metaStart) metaStart = d;

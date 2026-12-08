@@ -10,6 +10,7 @@
   var HIST_END = '2026-11-29';          // last day in data/history.json
   var PUNE_SPLIT_START = '2026-11-21';  // Bund Garden's first trading day
   var REFETCH_DAYS = 7;                 // Meta keeps revising recent days
+  var ZOHO_REFETCH_DAYS = 14;           // stores log visits in Zoho days late
   var MAX_WINDOW_DAYS = 45;             // cap on one fetch
   var FRESH_MS = 3 * 3600 * 1000;       // skip auto-refresh if saved data is newer
   var REFRESH_BUDGET_MS = 120000;       // start the dashboard anyway after this
@@ -631,7 +632,7 @@
   // ------------------------------------------------------------------ refresh
   async function refresh() {
     var today = addDays(todayIST(), -1); // last complete day (yesterday, IST)
-    var metaStart = addDays(today, -(REFETCH_DAYS - 1)), zohoStart = metaStart;
+    var metaStart = addDays(today, -(REFETCH_DAYS - 1)), zohoStart = addDays(today, -(ZOHO_REFETCH_DAYS - 1));
     eachDate(addDays(HIST_END, 1), today).forEach(function (d) {
       var x = liveDays[d];
       if (!x || !x.meta) metaStart = d < metaStart ? d : metaStart;
