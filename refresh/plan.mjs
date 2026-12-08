@@ -6,8 +6,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { RAW, readLive, loadShaping, todayIST, addDays, eachDate } from "./lib.mjs";
 
-const REFETCH_DAYS = 3;    // Meta keeps revising recent days
-const ZOHO_REFETCH_DAYS = 14; // stores log visits in Zoho days late
+// Every run re-pulls the last 15 complete days from all three apps, so late
+// changes (Meta revisions, visits logged late in Zoho, Shopify edits) are picked up.
+const REFETCH_DAYS = 15;
+const ZOHO_REFETCH_DAYS = 15;
 const MAX_WINDOW_DAYS = 45;
 
 const { settings, ordersQuery } = loadShaping();

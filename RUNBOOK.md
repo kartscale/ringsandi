@@ -17,7 +17,7 @@ Nobody who views the page needs access to any of the three apps.
    node refresh/plan.mjs
    ```
 
-   It works out the date window and writes `raw/plan.json`. The window always ends **yesterday** (India time), so the dashboard only ever shows complete days: on 5 Dec it runs through 4 Dec. It covers the last 3 complete days for Meta (Meta keeps revising recent days) and the last 14 for Zoho (stores often log visits days late), plus any earlier day that is missing. Shopify has its own start date (`webStart`), which goes back to the earliest day after 29 Nov that has no website visitors yet, so days missed by a failed run are filled in automatically. That file lists every connector call as `{tool, input, save_as, paged}`.
+   It works out the date window and writes `raw/plan.json`. The window always ends **yesterday** (India time), so the dashboard only ever shows complete days: on 5 Dec it runs through 4 Dec. It covers the last 15 complete days from Meta, Zoho and Shopify (so later changes, like Meta revisions or visits logged late in Zoho, are picked up), plus any earlier day that is missing. Shopify has its own start date (`webStart`), which goes back to the earliest day after 29 Nov that has no website visitors yet, so days missed by a failed run are filled in automatically. That file lists every connector call as `{tool, input, save_as, paged}`.
 
 2. **Fetch.** Make each call in `plan.json` with the `input` exactly as given, and save every answer under `raw/`:
 
