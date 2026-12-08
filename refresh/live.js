@@ -670,7 +670,10 @@
       (async function () {
         var raw = await fetchZoho(mcp, zohoStart, today);
         var days = shapeZoho(raw, zohoStart, today);
-        Object.keys(days).forEach(function (d) { var r = dayRec(d); r.ops = days[d].ops; r.appts = days[d].appts; });
+        Object.keys(days).forEach(function (d) {
+          var r = dayRec(d); r.ops = days[d].ops;
+          if (typeof r.appts !== 'number') r.appts = days[d].appts; // Appointments Booked is frozen once recorded
+        });
         return 'zoho';
       })(),
       (async function () {

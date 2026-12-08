@@ -75,7 +75,12 @@ try {
   const raw = { events: coqlRows("zoho-events"), created: coqlRows("zoho-created"), firsts: coqlRows("zoho-firsts") };
   if (!raw.events.length) throw new Error("Zoho returned no meetings for the window");
   const days = R.shapeZoho(raw, zohoStart, today);
-  for (const d of Object.keys(days)) { day(d).ops = days[d].ops; day(d).appts = days[d].appts; }
+  // Appointments Booked is frozen once a day has it: later re-pulls update the
+  // other Zoho numbers but never change a day's booked count.
+  for (const d of Object.keys(days)) {
+    day(d).ops = days[d].ops;
+    if (typeof day(d).appts !== "number") day(d).appts = days[d].appts;
+  }
   sources.zoho = { ok: true };
 } catch (e) { sources.zoho = { ok: false, error: e.message }; }
 
