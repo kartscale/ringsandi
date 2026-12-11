@@ -109,6 +109,9 @@ body{margin:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sa
 .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap;gap:14px;}
 .topbar h2{margin:0;font-size:21px;}
 .topbar p{margin:2px 0 0;color:var(--ink-soft);font-size:13px;}
+.topbar p.update-status{font-size:12px;color:var(--ink-faint);display:flex;align-items:center;gap:6px;}
+.update-status .update-dot{width:7px;height:7px;border-radius:50%;background:#2e9e5b;display:inline-block;}
+.update-status.stale .update-dot{background:#d08a1e;}
 .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .chip-row{display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);padding:4px;border-radius:10px;}
 .chip{border:none;background:none;padding:7px 12px;border-radius:8px;font-size:12.5px;color:var(--ink-soft);cursor:pointer;font-family:inherit;}
@@ -645,6 +648,7 @@ html[data-theme="dark"] .creative-sparkline{background:rgba(59,130,246,0.18);}
       <div>
         <h2 id="pageTitle">Overview</h2>
         <p id="rangeSubtitle">Showing the last 30 days</p>
+        <p class="update-status" id="updateStatus"></p>
       </div>
       <div class="toolbar">
         <div class="region-chip-row" id="regionChipRow">
@@ -654,6 +658,7 @@ html[data-theme="dark"] .creative-sparkline{background:rgba(59,130,246,0.18);}
           <button class="chip region-chip" data-region="virtual" onclick="setRegion('virtual')">Virtual</button>
         </div>
         <select class="select-input" id="rangeSelect" onchange="onRangeSelectChange()">
+          <option value="today">Today (so far)</option>
           <option value="yesterday">Yesterday</option>
           <option value="last7">Last 7 Days</option>
           <option value="last30">Last 30 Days</option>
@@ -1655,6 +1660,9 @@ function formatVal(val, format){
 /* ---------- State ---------- */
 let state = { region: 'all', rangeMode: 'mtd', start: null, end: null, compare: 'prior' };
 function dataMax(){ return DATA.meta.date_max; }
+// latestDay(): the newest day with any data, including today's partial day.
+// dataMax() stays on the last complete day for everything that compares days.
+function latestDay(){ return DATA.meta.latest_day || DATA.meta.date_max; }
 function dataMin(){ return DATA.meta.date_min; }
 // Real-world "today" using the browser's local calendar date (not UTC), so it
 // matches the date the person looking at the dashboard would actually call
@@ -1671,13 +1679,20 @@ function computeRange(mode){
   // the data pipeline is running a day or more behind (as it often is), that
   // would silently show an older day than the person actually asked for.
   // Clamped to dataMax() so it never points at a day with no data yet.
+  // "Today" is today's data so far (India time), refreshed every 2 hours.
+  if(mode === 'today'){
+    const t = latestDay();
+    return {start: t, end: t};
+  }
   if(mode === 'yesterday'){
     const y = addDaysStr(todayStr(), -1);
     return {start: y > max ? max : y, end: y > max ? max : y};
   }
   if(mode === 'last7') return {start: addDaysStr(max,-6), end: max};
   if(mode === 'last30') return {start: addDaysStr(max,-29), end: max};
-  if(mode === 'mtd'){ const d = max.slice(0,7)+'-01'; return {start: d, end: max}; }
+  // Month to date, Year to date and Lifetime run through the latest data,
+  // including today so far.
+  if(mode === 'mtd'){ const L = latestDay(); return {start: L.slice(0,7)+'-01', end: L}; }
   if(mode === 'lastmonth'){
     const [y,m] = max.split('-').map(Number);
     const firstThis = new Date(Date.UTC(y, m-1, 1));
@@ -1690,8 +1705,9 @@ function computeRange(mode){
   // starts partway through the year).
   if(mode === 'ytd'){
     const dmin = dataMin();
-    const start = max.slice(0,4)+'-01-01';
-    return {start: start < dmin ? dmin : start, end: max};
+    const L = latestDay();
+    const start = L.slice(0,4)+'-01-01';
+    return {start: start < dmin ? dmin : start, end: L};
   }
   // Full calendar year immediately before the current data year (Jan 1 to
   // Dec 31), clamped to the data's actual min/max in case that year isn't
@@ -1703,8 +1719,8 @@ function computeRange(mode){
     const dmin = dataMin(), dmax = dataMax();
     return {start: start < dmin ? dmin : start, end: end > dmax ? dmax : end};
   }
-  if(mode === 'lifetime') return {start: dataMin(), end: max};
-  return {start: state.start||dataMin(), end: state.end||max};
+  if(mode === 'lifetime') return {start: dataMin(), end: latestDay()};
+  return {start: state.start||dataMin(), end: state.end||latestDay()};
 }
 function priorRangeFor(start, end){
   // Month to date is deliberately calendar-month-aware: the "prior period"
@@ -6063,7 +6079,41 @@ function opsFreshnessIconHtml(){
 function populateOpsFreshnessIcons(){
   document.querySelectorAll('.ops-fresh-slot').forEach(el => { el.innerHTML = opsFreshnessIconHtml(); });
 }
+/* ---------- Last updated / next update ----------
+   The data refreshes every 2 hours on the even hours, India time
+   (12:00am, 2:00am, ... 10:00pm). A run takes a few minutes, so for a short
+   while after each slot the line says the update is in progress. */
+const UPDATE_EVERY_MIN = 120;
+const IST_OFFSET_MIN = 330;
+function fmtDuration(mins){
+  mins = Math.max(0, Math.round(mins));
+  if(mins < 1) return 'less than a min';
+  if(mins < 60) return mins + (mins === 1 ? ' min' : ' mins');
+  const h = Math.floor(mins/60), m = mins % 60;
+  return h + ':' + String(m).padStart(2,'0') + ' hrs';
+}
+function renderUpdateStatus(){
+  const el = document.getElementById('updateStatus');
+  if(!el) return;
+  const upd = DATA.meta.updated_at ? Date.parse(DATA.meta.updated_at) : NaN;
+  if(isNaN(upd)){ el.innerHTML = ''; return; }
+  const now = Date.now();
+  const slotMs = UPDATE_EVERY_MIN * 60000;
+  const offMs = IST_OFFSET_MIN * 60000;
+  const lastSlot = Math.floor((now + offMs) / slotMs) * slotMs - offMs;
+  const nextSlot = lastSlot + slotMs;
+  const agoMin = (now - upd) / 60000;
+  let next;
+  if(upd < lastSlot && now - lastSlot < 45*60000) next = 'Next update in progress';
+  else next = 'Next update in ' + fmtDuration((nextSlot - now) / 60000);
+  const stale = agoMin > UPDATE_EVERY_MIN + 45;
+  el.classList.toggle('stale', stale);
+  el.title = 'Data last refreshed ' + new Date(upd).toLocaleString('en-IN', {timeZone:'Asia/Kolkata', dateStyle:'medium', timeStyle:'short'}) + ' IST. Refreshes every 2 hours from 12:00am IST.';
+  el.innerHTML = '<span class="update-dot"></span>Updated ' + fmtDuration(agoMin) + ' ago | ' + next;
+}
 function init(){
+  renderUpdateStatus();
+  setInterval(renderUpdateStatus, 60000);
   applyRoleAccess();
   seedSavedReportsIfNeeded();
   applyChartTheming();

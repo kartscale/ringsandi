@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Step 1 of the daily refresh: works out which days to fetch and prints the
+// Step 1 of the refresh: works out which days to fetch and prints the
 // exact connector calls to make, with the file each result is saved to.
 //   node refresh/plan.mjs
 import fs from "node:fs";
@@ -15,9 +15,9 @@ const MAX_WINDOW_DAYS = 45;
 const { settings, ordersQuery } = loadShaping();
 const { HIST_END, PUNE_SPLIT_START, META_ACCOUNT, SALES_START } = settings;
 const live = readLive();
-// The window ends yesterday (India time): only complete days are published.
-// `today` keeps its name because ingest.mjs reads it as the last day.
-const today = process.argv[2] || addDays(todayIST(), -1);
+// The window ends today (India time), so the dashboard shows today's data so
+// far. Runs every 2 hours; the midnight run also finalises the day before.
+const today = process.argv[2] || todayIST();
 
 let metaStart = addDays(today, -(REFETCH_DAYS - 1));
 let zohoStart = addDays(today, -(ZOHO_REFETCH_DAYS - 1));

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Step 4 of the daily refresh: builds the dashboard HTML from the frozen
+// Step 4 of the refresh: builds the dashboard HTML from the frozen
 // history (refresh/template/history.json) plus the refreshed days
 // (refresh/state/live.json).
 //   index.html  one self-contained file, the same shape as the original
@@ -15,6 +15,23 @@ const R = loadShaping();
 const hist = JSON.parse(fs.readFileSync(HISTORY, "utf8"));
 const live = readLive();
 const D = R.buildData(hist, live.days || {}, live.months || {});
+
+// Today's data is partial. Everything that assumes complete days (Yesterday,
+// Last 7/30 days, campaign status, creative fatigue, alerts, goal pacing) keeps
+// using date_max = the last complete day; the "Today" filter and the ranges
+// that run to the latest data (Month to date, Year to date, Lifetime) use
+// latest_day.
+{
+  const m = D.meta;
+  const lastComplete = live.status && live.status.lastComplete;
+  m.latest_day = m.date_max;
+  if (lastComplete && m.date_max > lastComplete) {
+    for (const k of ["date_max", "generated", "meta_data_through", "ops_data_through", "appt_data_through"])
+      if (m[k] && m[k] > lastComplete) m[k] = lastComplete;
+  }
+  m.today_partial = m.latest_day > m.date_max ? m.latest_day : null;
+  m.updated_at = (live.status && live.status.updatedAt) || null;
+}
 
 // Monthly blended reach / CPM: keep history's months, add the refreshed ones.
 D.meta.blended_month_history = Object.assign({}, D.meta.blended_month_history || {});
@@ -56,7 +73,7 @@ fs.writeFileSync(path.join(site, "index.html"), page);
 
 const mb = (f) => (fs.statSync(path.join(ROOT, f)).size / 1048576).toFixed(1) + " MB";
 console.log(JSON.stringify({
-  data_through: { meta: out.meta.meta_data_through, ops: out.meta.ops_data_through, latest: out.meta.date_max },
+  data_through: { complete_days: out.meta.date_max, latest_day: out.meta.latest_day, updated_at: out.meta.updated_at },
   index_html: mb("index.html"),
   site: Object.fromEntries(files.map(([n]) => [n, mb("site/" + n)])),
 }, null, 1));

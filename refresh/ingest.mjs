@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Step 3 of the daily refresh: reads the saved connector results in raw/,
+// Step 3 of the refresh: reads the saved connector results in raw/,
 // shapes them with the dashboard's own code and updates refresh/state/live.json.
 // A source whose results are missing or unreadable keeps its previous days.
 //   node refresh/ingest.mjs
@@ -75,11 +75,17 @@ try {
   const raw = { events: coqlRows("zoho-events"), created: coqlRows("zoho-created"), firsts: coqlRows("zoho-firsts") };
   if (!raw.events.length) throw new Error("Zoho returned no meetings for the window");
   const days = R.shapeZoho(raw, zohoStart, today);
-  // Appointments Booked is frozen once a day has it: later re-pulls update the
-  // other Zoho numbers but never change a day's booked count.
+  // Appointments Booked is frozen once a complete day has it: later re-pulls
+  // update the other Zoho numbers but never change a day's booked count.
+  // Today's count is still growing, so it is marked partial and replaced on
+  // every run until the day is over.
   for (const d of Object.keys(days)) {
-    day(d).ops = days[d].ops;
-    if (typeof day(d).appts !== "number") day(d).appts = days[d].appts;
+    const x = day(d);
+    x.ops = days[d].ops;
+    if (typeof x.appts !== "number" || x.appts_partial) {
+      x.appts = days[d].appts;
+      if (d >= today) x.appts_partial = true; else delete x.appts_partial;
+    }
   }
   sources.zoho = { ok: true };
 } catch (e) { sources.zoho = { ok: false, error: e.message }; }
@@ -115,9 +121,10 @@ try {
 }
 
 Object.assign(live.days, changed);
-// Drop anything after the last complete day (e.g. a partial "today" from an older run).
+// Drop anything after today (India time).
 for (const d of Object.keys(live.days)) if (d > today) delete live.days[d];
-live.status = { updatedAt: now, sources };
+// lastComplete: the newest finished day. Everything after it is partial.
+live.status = { updatedAt: now, today, lastComplete: addDays(today, -1), sources };
 fs.writeFileSync(LIVE, JSON.stringify(live));
 
 // A short summary to check against Ads Manager / Zoho before publishing.
