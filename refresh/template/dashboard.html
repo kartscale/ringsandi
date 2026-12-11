@@ -4168,7 +4168,9 @@ function goalAchievedValue(key, start, end){
   const appointmentsBooked = apptTotal;
   const appointmentsScheduled = ops.appointments_booked;
   switch(key){
-    case 'spend': return winningSpend.spend;
+    // Spend is tracked as Total (winning + testing + awareness, the same
+    // figure as the Overview's Meta Spend), per the client's goal sheet.
+    case 'spend': return sumSpendRange(allRegions, start, end, 'all').spend;
     case 'reach': return blended ? blended.reach : winningSpend.reach;
     case 'impressions': return blended ? blended.impressions : winningSpend.impressions;
     case 'link_clicks': return winningSpend.link_clicks;
@@ -4269,9 +4271,10 @@ function renderGoalTab(){
   if(isFuture){
     subtitle = monthLabel(month)+' hasn’t started yet (latest data is through '+liveToday+') — showing the target only, all stores and regions.';
   } else {
-    subtitle = (isPast ? 'Full month, ' : 'Day '+daysElapsed+' of '+daysInMonth+' in ') + month + ', all stores and regions. All Meta-derived Achieved-to-date figures (Spend, Reach, Impressions, Link Clicks, CPM, CTR, Frequency) are winning campaigns only, testing budget excluded';
+    subtitle = (isPast ? 'Full month, ' : 'Day '+daysElapsed+' of '+daysInMonth+' in ') + month + ', all stores and regions. Spend is total Meta spend (winning + testing); Link Clicks and CTR are winning campaigns only';
     const blended = blendedForRange(monthStart);
-    if(blended) subtitle += '. Reach, Impressions and CPM use Meta\'s blended report through '+blended.period_end+' (deduplicated, not summed daily)';
+    if(blended) subtitle += '. Reach, Impressions, CPM and Frequency use Meta\'s blended report for the whole account through '+blended.period_end+' (deduplicated, not summed daily)';
+    else subtitle += '. Reach, Impressions, CPM and Frequency are winning campaigns only, summed daily';
     if(appointmentsTotalRange(monthStart, today) !== null) subtitle += '. Appointments Booked uses the appointments tracker export, Appointments Scheduled uses the Ops report';
   }
   document.getElementById('goalPacingSubtitle').textContent = subtitle;
