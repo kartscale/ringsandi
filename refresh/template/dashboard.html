@@ -658,7 +658,6 @@ html[data-theme="dark"] .creative-sparkline{background:rgba(59,130,246,0.18);}
           <button class="chip region-chip" data-region="virtual" onclick="setRegion('virtual')">Virtual</button>
         </div>
         <select class="select-input" id="rangeSelect" onchange="onRangeSelectChange()">
-          <option value="today">Today (so far)</option>
           <option value="yesterday">Yesterday</option>
           <option value="last7">Last 7 Days</option>
           <option value="last30">Last 30 Days</option>
@@ -6083,10 +6082,11 @@ function populateOpsFreshnessIcons(){
   document.querySelectorAll('.ops-fresh-slot').forEach(el => { el.innerHTML = opsFreshnessIconHtml(); });
 }
 /* ---------- Last updated / next update ----------
-   The data refreshes every 2 hours on the even hours, India time
-   (12:00am, 2:00am, ... 10:00pm). A run takes a few minutes, so for a short
-   while after each slot the line says the update is in progress. */
-const UPDATE_EVERY_MIN = 120;
+   The data refreshes once a day at 12:05am India time, through the day
+   before. A run takes a few minutes, so for a short while after each slot
+   the line says the update is in progress. */
+const UPDATE_EVERY_MIN = 1440;
+const SLOT_OFFSET_MIN = 5;   // runs at 12:05am, not on the hour
 const IST_OFFSET_MIN = 330;
 function fmtDuration(mins){
   mins = Math.max(0, Math.round(mins));
@@ -6102,7 +6102,7 @@ function renderUpdateStatus(){
   if(isNaN(upd)){ el.innerHTML = ''; return; }
   const now = Date.now();
   const slotMs = UPDATE_EVERY_MIN * 60000;
-  const offMs = IST_OFFSET_MIN * 60000;
+  const offMs = (IST_OFFSET_MIN - SLOT_OFFSET_MIN) * 60000;
   const lastSlot = Math.floor((now + offMs) / slotMs) * slotMs - offMs;
   const nextSlot = lastSlot + slotMs;
   const agoMin = (now - upd) / 60000;
@@ -6111,7 +6111,7 @@ function renderUpdateStatus(){
   else next = 'Next update in ' + fmtDuration((nextSlot - now) / 60000);
   const stale = agoMin > UPDATE_EVERY_MIN + 45;
   el.classList.toggle('stale', stale);
-  el.title = 'Data last refreshed ' + new Date(upd).toLocaleString('en-IN', {timeZone:'Asia/Kolkata', dateStyle:'medium', timeStyle:'short'}) + ' IST. Refreshes every 2 hours from 12:00am IST.';
+  el.title = 'Data last refreshed ' + new Date(upd).toLocaleString('en-IN', {timeZone:'Asia/Kolkata', dateStyle:'medium', timeStyle:'short'}) + ' IST. Refreshes daily at 12:05am IST with data through the previous day.';
   el.innerHTML = '<span class="update-dot"></span>Updated ' + fmtDuration(agoMin) + ' ago | ' + next;
 }
 function init(){

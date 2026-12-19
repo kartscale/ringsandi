@@ -15,9 +15,10 @@ const MAX_WINDOW_DAYS = 45;
 const { settings, ordersQuery } = loadShaping();
 const { HIST_END, PUNE_SPLIT_START, META_ACCOUNT, SALES_START } = settings;
 const live = readLive();
-// The window ends today (India time), so the dashboard shows today's data so
-// far. Runs every 2 hours; the midnight run also finalises the day before.
-const today = process.argv[2] || todayIST();
+// The window ends yesterday (India time): the dashboard shows complete days
+// only. Runs once a day at 12:05am, right after the day it pulls has ended.
+// ("today" below is the window's last day, i.e. yesterday.)
+const today = process.argv[2] || addDays(todayIST(), -1);
 
 let metaStart = addDays(today, -(REFETCH_DAYS - 1));
 let zohoStart = addDays(today, -(ZOHO_REFETCH_DAYS - 1));
@@ -95,6 +96,6 @@ calls.push(
 
 fs.rmSync(RAW, { recursive: true, force: true });
 fs.mkdirSync(RAW, { recursive: true });
-const plan = { today, metaStart, zohoStart, webStart, salesStart, calls };
+const plan = { today, complete: true, metaStart, zohoStart, webStart, salesStart, calls };
 fs.writeFileSync(path.join(RAW, "plan.json"), JSON.stringify(plan, null, 2));
 console.log(JSON.stringify(plan, null, 2));

@@ -10,6 +10,8 @@ import { RAW, LIVE, HISTORY, readLive, readRaw, rawFiles, loadShaping, eachDate,
 const R = loadShaping();
 const plan = JSON.parse(fs.readFileSync(path.join(RAW, "plan.json"), "utf8"));
 const { today, metaStart, zohoStart } = plan;
+// plan.complete: the window ends on a finished day (yesterday), so nothing is partial.
+const lastComplete = plan.complete ? today : addDays(today, -1);
 const webStart = plan.webStart || metaStart;
 const live = readLive();
 live.days = live.days || {};
@@ -84,7 +86,7 @@ try {
     x.ops = days[d].ops;
     if (typeof x.appts !== "number" || x.appts_partial) {
       x.appts = days[d].appts;
-      if (d >= today) x.appts_partial = true; else delete x.appts_partial;
+      if (d > lastComplete) x.appts_partial = true; else delete x.appts_partial;
     }
   }
   sources.zoho = { ok: true };
@@ -124,7 +126,7 @@ Object.assign(live.days, changed);
 // Drop anything after today (India time).
 for (const d of Object.keys(live.days)) if (d > today) delete live.days[d];
 // lastComplete: the newest finished day. Everything after it is partial.
-live.status = { updatedAt: now, today, lastComplete: addDays(today, -1), sources };
+live.status = { updatedAt: now, today, lastComplete, sources };
 fs.writeFileSync(LIVE, JSON.stringify(live));
 
 // A short summary to check against Ads Manager / Zoho before publishing.
