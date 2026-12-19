@@ -3177,7 +3177,7 @@ function dailyRowMetrics(storeList, regionList, start, end){
   const apv = appointmentsScheduled ? ops.visits_from_appointment/appointmentsScheduled*100 : 0;
   const costPerFirstVisit = ops.total_first_visits ? spend.spend/ops.total_first_visits : null;
   return {spend: spend.spend, reach: spend.reach, impressions: spend.impressions, ctr, hook, cpm, link_clicks: spend.link_clicks,
-    website_visitors: web.visitors, web_to_appt: webToAppt, appointments_booked: appointmentsBooked, appointments_scheduled: appointmentsScheduled, appt_to_visit: apv,
+    website_visitors: web.visitors, web_to_appt: webToAppt, appointments_booked: appointmentsBooked, appointments_scheduled: appointmentsScheduled, appt_to_visit: apv, visits_from_appointment: ops.visits_from_appointment,
     walkins: ops.direct_walkins, total_visits: ops.total_visits, first_visits: ops.total_first_visits, conversions: ops.conversions,
     cost_per_first_visit: costPerFirstVisit};
 }
@@ -3194,6 +3194,7 @@ const DAILY_METRICS = [
   {key:'appointments_booked', label:'Appointments Booked', format:'num'},
   {key:'appointments_scheduled', label:'Appointments Scheduled', format:'num'},
   {key:'appt_to_visit', label:'Appointment → Visit %', format:'pct'},
+  {key:'visits_from_appointment', label:'Visits from Appointments', format:'num'},
   {key:'walkins', label:'Walkins', format:'num'},
   {key:'total_visits', label:'Total Visits', format:'num'},
   {key:'first_visits', label:'Total First Visits', format:'num'},
@@ -3228,6 +3229,7 @@ const DAILY_CELL_RENDERERS = {
   appointments_booked: (d,date) => goalPaceSpan('appointments_booked', d.appointments_booked, date, fmtCount(d.appointments_booked)),
   appointments_scheduled: (d,date) => goalPaceSpan('appointments_scheduled', d.appointments_scheduled, date, fmtCount(d.appointments_scheduled)),
   appt_to_visit: (d,date) => fmtPct(d.appt_to_visit),
+  visits_from_appointment: (d,date) => fmtCount(d.visits_from_appointment),
   walkins: (d,date) => fmtCount(d.walkins),
   total_visits: (d,date) => fmtCount(d.total_visits),
   first_visits: (d,date) => goalPaceSpan('first_visits', d.first_visits, date, fmtCount(d.first_visits)),
