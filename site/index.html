@@ -1563,7 +1563,7 @@ function getMetricValue(key, storeList, regionList, start, end, subTypeFilter){
     case 'conversions': return ops.conversions;
     case 'orders': return ops.orders;
     case 'revenue': return ops.revenue;
-    case 'win_rate': return ops.total_visits ? (ops.conversions/ops.total_visits*100) : 0;
+    case 'win_rate': return ops.total_visits ? (ops.orders/ops.total_visits*100) : 0;
     case 'spend': { const s = sumSpendRange(regionList,start,end,subTypeFilter); return s.spend; }
     case 'impressions': { const s = sumSpendRange(regionList,start,end,subTypeFilter); return s.impressions; }
     case 'meta_appointments': { const s = sumSpendRange(regionList,start,end,subTypeFilter); return s.meta_appointments; }
@@ -1581,7 +1581,7 @@ function getMetricValue(key, storeList, regionList, start, end, subTypeFilter){
       const s = sumSpendRange(regionList,start,end,subTypeFilter);
       return ops.direct_walkins ? (s.spend/ops.direct_walkins) : null;
     }
-    case 'aov': return ops.conversions ? (ops.revenue/ops.conversions) : null;
+    case 'aov': return ops.orders ? (ops.revenue/ops.orders) : null;
     case 'roas': {
       const s = sumSpendRange(regionList,start,end,subTypeFilter);
       return s.spend ? (ops.revenue/s.spend) : null;
@@ -1638,10 +1638,10 @@ const KPI_MARKETING = [
   {key:'direct_walkins_organic', label:'Direct Walkins (Organic)', format:'num', breakdown:'stores', tip:'Organic walk ins, no appointment booked.'},
 ];
 const KPI_SALES = [
-  {key:'win_rate', label:'Win Rate', format:'pct', breakdown:'stores', tip:'Customers ÷ Total Visits (all visits, not just first visits).'},
+  {key:'win_rate', label:'Win Rate', format:'pct', breakdown:'stores', tip:'Orders ÷ Total Visits (all visits, not just first visits). Orders are Shopify orders from 30 Nov 2026; before that, Orders equals Customers.'},
   {key:'conversions', label:'Customers', format:'num', breakdown:'stores', tip:'Customers who bought: visits marked converted in Zoho CRM.'},
   {key:'orders', label:'Orders', format:'num', breakdown:'stores', tip:'Shopify orders placed (cancelled and test orders excluded), credited to the store where the order was placed. Shopify order data starts 30 Nov 2026; before that, Orders equals Customers.'},
-  {key:'aov', label:'AOV', format:'currency', breakdown:'stores', tip:'Average Order Value: Revenue ÷ Customers.'},
+  {key:'aov', label:'AOV', format:'currency', breakdown:'stores', tip:'Average Order Value: Revenue ÷ Orders. Orders are Shopify orders from 30 Nov 2026; before that, Orders equals Customers.'},
   {key:'revenue', label:'Revenue booked', format:'currency', breakdown:'stores', tip:'Full order value of Shopify orders (_total_payment_amount, not just the advance paid), credited to the store where the order was placed. Days before 30 Nov 2026 use the Zoho deal amount of converted visits.'},
 ];
 const KPI_COST = [
@@ -2095,8 +2095,8 @@ function financeStoreRows(){
   return STORE_ORDER.map(store => {
     const ops = sumOpsRange([store], state.start, state.end);
     const opsPrior = sumOpsRange([store], prior.start, prior.end);
-    const aov = ops.conversions ? ops.revenue/ops.conversions : null;
-    const aovPrior = opsPrior.conversions ? opsPrior.revenue/opsPrior.conversions : null;
+    const aov = ops.orders ? ops.revenue/ops.orders : null;
+    const aovPrior = opsPrior.orders ? opsPrior.revenue/opsPrior.orders : null;
     return {store, revenue: ops.revenue, revenuePrior: opsPrior.revenue,
       total_visits: ops.total_visits, total_visits_prior: opsPrior.total_visits,
       total_first_visits: ops.total_first_visits, total_first_visits_prior: opsPrior.total_first_visits,
@@ -3581,8 +3581,8 @@ function diagnoseOpsTrend(storeList){
     const opsPrior = sumOpsRange([store], prior.start, prior.end);
     const apvRecent = opsRecent.appointments_booked ? opsRecent.visits_from_appointment/opsRecent.appointments_booked*100 : null;
     const apvPrior = opsPrior.appointments_booked ? opsPrior.visits_from_appointment/opsPrior.appointments_booked*100 : null;
-    const winRecent = opsRecent.total_visits ? opsRecent.conversions/opsRecent.total_visits*100 : null;
-    const winPrior = opsPrior.total_visits ? opsPrior.conversions/opsPrior.total_visits*100 : null;
+    const winRecent = opsRecent.total_visits ? opsRecent.orders/opsRecent.total_visits*100 : null;
+    const winPrior = opsPrior.total_visits ? opsPrior.orders/opsPrior.total_visits*100 : null;
     const sample = Math.min(opsRecent.total_visits||0, opsPrior.total_visits||0);
     return {
       store, label: DATA.stores[store] ? DATA.stores[store].label : store,
@@ -3754,7 +3754,7 @@ function opsRootCause(metric, scope, periodA, periodB){
     const winB = opsB.total_visits ? opsB.conversions/opsB.total_visits*100 : null;
     const winChange = pctChange(winA, winB);
     if(visitsChange !== null) mechanisms.push({strength: Math.abs(visitsChange)>=15?'strong':'moderate', text: 'Total visits moved '+fmtDelta(visitsChange)+' (volume into the store).'});
-    if(winChange !== null && Math.abs(winChange) >= 10) mechanisms.push({strength:'moderate', text: 'In store win rate itself moved '+fmtDelta(winChange)+' ('+fmtPct(winB)+' → '+fmtPct(winA)+'), independent of how many people walked in, this is a sales execution factor, not a marketing one.'});
+    if(winChange !== null && Math.abs(winChange) >= 10) mechanisms.push({strength:'moderate', text: 'Customers per visit moved '+fmtDelta(winChange)+' ('+fmtPct(winB)+' → '+fmtPct(winA)+'), independent of how many people walked in, this is a sales execution factor, not a marketing one.'});
   } else if(metric.key === 'revenue'){
     const convChange = pctChange(opsA.conversions, opsB.conversions);
     const aovA = opsA.conversions ? null : null; // AOV isn't in ops directly; approximate via revenue/conversions if available upstream
@@ -5238,8 +5238,8 @@ const REPORT_METRIC_FORMULAS = {
   cost_per_first_visit: raw => raw.total_first_visits ? raw.spend/raw.total_first_visits : null,
   cost_per_conversion: raw => raw.conversions ? raw.spend/raw.conversions : null,
   cost_per_walkin: raw => raw.direct_walkins ? raw.spend/raw.direct_walkins : null,
-  win_rate: raw => raw.total_visits ? raw.conversions/raw.total_visits*100 : 0,
-  aov: raw => raw.conversions ? raw.revenue/raw.conversions : null,
+  win_rate: raw => raw.total_visits ? raw.orders/raw.total_visits*100 : 0,
+  aov: raw => raw.orders ? raw.revenue/raw.orders : null,
   roas: raw => raw.spend ? raw.revenue/raw.spend : null,
   // live_since/days_live aren't additive per-day metrics like everything
   // else here (they're a fixed property of the creative, not something to
