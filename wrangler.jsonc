@@ -1,12 +1,18 @@
-// Cloudflare Worker that serves the per-role dashboards in cf/ as static files.
+// Cloudflare Worker that serves the per-role dashboards in cf/. worker/index.js
+// checks the Cloudflare Access sign-in and sends each person to their own
+// dashboard, using the ROLE_MAP secret set in Cloudflare (never in this repo).
 // Cloudflare builds it from this repo on every push to main (deploy command:
-// npx wrangler deploy). Who can open each folder is set in Cloudflare Access.
+// npx wrangler deploy). Who gets which dashboard: the ROLE_MAP secret.
 // See CLOUDFLARE_SETUP.md.
 {
   "name": "ringsandi",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
+  "vars": { "TEAM_DOMAIN": "https://ringsandi.cloudflareaccess.com" },
   "assets": {
     "directory": "./cf",
+    "binding": "ASSETS",
+    "run_worker_first": true,
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none"
   },
