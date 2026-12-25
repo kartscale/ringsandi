@@ -29,21 +29,17 @@ Cloudflare now publishes sites like this as a Worker with static files; `wrangle
 
 1. Zero Trust (first time: pick a team name and the free plan, up to 50 users). The team name used in wrangler.jsonc is `ringsandi` (`https://ringsandi.cloudflareaccess.com`); if yours differs, change TEAM_DOMAIN there.
 2. Zero Trust, Integrations, Identity providers: make sure **One-time PIN** is there. It emails a code to any address, Gmail included.
-3. Zero Trust, Access controls, Policies, Add a policy: name **Dashboard users**, Action Allow, Include **Emails**, and list every person on any role. Save.
+3. Zero Trust, Access controls, Policies, Add a policy: name **Dashboard users**, Action Allow, Include **Everyone**. Save. Anyone can then prove their email with a code, but only people on the role list (Part 3) see a dashboard; everyone else gets "No dashboard assigned". (Each person who signs in uses one of the 50 free seats; Zero Trust, Settings can remove inactive users from seats.)
 4. Workers & Pages, ringsandi, Domains, Production row, Enable Access (Edit Worker access): Scope **All traffic**, Authentication policy **Dashboard users**. Save.
 5. Turn the Preview row off (also set in wrangler.jsonc).
 
-## Part 3. Who gets which dashboard (ROLE_MAP)
+## Part 3. Who gets which dashboard
 
-1. Workers & Pages, ringsandi, Settings, Variables and Secrets, Add. Type: **Secret**. Name: `ROLE_MAP`.
-2. Value: one entry per person, separated by `;`, as `email = role`. Roles: admin, marketing, content-executive, content-manager, finance. Join two roles with `+`. Example:
+**Day to day: the Manage access page.** In the Admin dashboard, click **Manage access** at the bottom of the sidebar (or open `/manage/`). Add an email, tick a dashboard, press **Save changes**. It applies straight away. Only admins can open the page. The list is stored in the Worker's AccessStore (a Durable Object in Cloudflare), never in this repo.
 
-   `amol.kadam@diamondheadquarters.in = admin; someone@gmail.com = marketing; other@gmail.com = content-manager + finance`
+**Backup: the ROLE_MAP secret.** People listed in the Worker's `ROLE_MAP` secret (Settings, Variables and Secrets, type Secret) always get their roles, and the Manage access page can't remove them. Keep at least one admin there so nobody can be locked out. Format: `email = role; email = role + role`. Roles: admin, marketing, content-executive, content-manager, finance.
 
-3. Save (Deploy). It takes effect at once and stays across the nightly redeploys.
-4. Test in a private window: each person lands on their own dashboard; typing another role's address shows "Not your dashboard"; a signed-in email with no entry sees "No dashboard assigned".
-
-To add someone: add their email to the **Dashboard users** policy and an entry to ROLE_MAP. To remove someone, take them out of both.
+Test in a private window: each person lands on their own dashboard; another role's address shows "Not your dashboard"; a signed-in email with no role sees "No dashboard assigned".
 
 ## Part 3b. Your own subdomain (optional)
 

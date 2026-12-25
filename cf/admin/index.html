@@ -632,8 +632,8 @@ html[data-theme="dark"] .creative-sparkline{background:rgba(59,130,246,0.18);}
       </div>
     </div>
     <div class="sidebar-foot">
-      <span class="sidebar-foot-label">Logged in as Rings &amp; I</span><br>
-      <button class="logout-link" onclick="logout()">Log out</button>
+      <span class="sidebar-foot-label" id="whoami">Logged in</span><br>
+      <button class="logout-link" onclick="logout()">Log out</button> &middot; <a class="logout-link" href="/manage/">Manage access</a><script>fetch('/api/me').then(r => r.ok ? r.json() : null).then(d => { if (d && d.email) document.getElementById('whoami').textContent = 'Logged in as ' + d.email; }).catch(() => {});</script>
     </div>
   </div>
   <div class="mobile-overlay" id="mobileOverlay" onclick="closeMobileMenu()"></div>

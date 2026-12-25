@@ -16,6 +16,8 @@
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none"
   },
+  "durable_objects": { "bindings": [{ "name": "ACCESS_STORE", "class_name": "AccessStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AccessStore"] }],
   "workers_dev": true,
   "preview_urls": false
 }

@@ -56,6 +56,15 @@ function rolePage(template, role, scriptTags) {
     "logout = function(){ sessionStorage.clear(); location.href = '/cdn-cgi/access/logout'; };\n";
   page = page.replace(BOOT, () => boot + BOOT);
   page = page.replace("</head>", () => "<style>#loginScreen{display:none!important}</style>\n</head>");
+  // Sidebar: show the signed-in email, and (Admin) a link to Manage access.
+  const label = '<span class="sidebar-foot-label">Logged in as Rings &amp; I</span>';
+  const btn = '<button class="logout-link" onclick="logout()">Log out</button>';
+  if (page.includes(label) && page.includes(btn)) {
+    page = page.replace(label, () => '<span class="sidebar-foot-label" id="whoami">Logged in</span>');
+    const manage = role.slug === "admin" ? ' &middot; <a class="logout-link" href="/manage/">Manage access</a>' : "";
+    page = page.replace(btn, () => btn + manage +
+      "<script>fetch('/api/me').then(r => r.ok ? r.json() : null).then(d => { if (d && d.email) document.getElementById('whoami').textContent = 'Logged in as ' + d.email; }).catch(() => {});</script>");
+  }
   return page;
 }
 
