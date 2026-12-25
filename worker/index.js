@@ -24,24 +24,33 @@ const ROLES = {
 };
 const SHARED = "shared";
 
+function roleName(r) {
+  const k = String(r).trim().toLowerCase().replace(/^["']+|["']+$/g, "").replace(/[\s_]+/g, "-");
+  if (k in ROLES) return k;
+  if (k === "content-exec" || k === "content-executie") return "content-executive";
+  return null;
+}
+
 export function parseRoleMap(text) {
   const map = new Map();
   if (!text) return map;
-  const t = String(text).trim();
+  const t = String(text).trim().replace(/^["']+|["']+$/g, "");
+  const add = (email, roles) => {
+    email = String(email).trim().toLowerCase().replace(/^["'<]+|["'>]+$/g, "");
+    const list = roles.map(roleName).filter(Boolean);
+    if (email.includes("@") && list.length) map.set(email, [...new Set([...(map.get(email) || []), ...list])]);
+  };
   if (t.startsWith("{")) {
-    const obj = JSON.parse(t);
-    for (const [email, roles] of Object.entries(obj)) {
-      map.set(email.trim().toLowerCase(), [].concat(roles).map((r) => String(r).trim().toLowerCase()).filter((r) => r in ROLES));
-    }
-    return map;
+    try {
+      for (const [email, roles] of Object.entries(JSON.parse(t))) add(email, [].concat(roles));
+      return map;
+    } catch (e) { /* fall through to the plain format */ }
   }
-  for (const entry of t.split(/[;\n]+/)) {
-    const i = entry.indexOf("=");
-    if (i < 0) continue;
-    const email = entry.slice(0, i).trim().toLowerCase();
-    const roles = entry.slice(i + 1).split(/[+,|]/).map((r) => r.trim().toLowerCase()).filter((r) => r in ROLES);
-    if (email && roles.length) map.set(email, [...new Set([...(map.get(email) || []), ...roles])]);
-  }
+  // Plain format: "email = role; email = role + role". Also accepts ":" for "=",
+  // and commas or new lines between people.
+  const re = /([^\s;,=:"'<>]+@[^\s;,=:"'<>]+)["'>]*\s*[=:]\s*([^;\n]*?)(?=\s*(?:[;,\n]\s*["'<]*[^\s;,=:"'<>]+@)|\s*[;\n]|\s*$)/g;
+  let m;
+  while ((m = re.exec(t))) add(m[1], m[2].split(/[+,|&/]|\band\b/));
   return map;
 }
 
@@ -110,7 +119,11 @@ export default {
     }
     const roles = parseRoleMap(env.ROLE_MAP).get(email) || [];
     if (!roles.length) {
-      return page(403, "No dashboard assigned", `<p>${esc(email)} doesn't have a Rings &amp; I dashboard yet. Ask your admin to add you.</p>` + signOut);
+      const map = parseRoleMap(env.ROLE_MAP);
+      const note = !env.ROLE_MAP ? "The role list (ROLE_MAP) isn't set on this Worker yet."
+        : map.size === 0 ? "The role list (ROLE_MAP) is set, but no entries could be read from it. Check its format."
+        : `The role list has ${map.size} ${map.size === 1 ? "person" : "people"}, and this email isn't one of them.`;
+      return page(403, "No dashboard assigned", `<p>Signed in as <b>${esc(email)}</b>.</p><p>This email doesn't have a Rings &amp; I dashboard yet. Ask your admin to add you.</p><p class="muted">${esc(note)}</p>` + signOut);
     }
     const isAdmin = roles.includes("admin");
     const first = url.pathname.split("/")[1] || "";
