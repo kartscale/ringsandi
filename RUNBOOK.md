@@ -58,12 +58,14 @@ Nobody who views the page needs access to any of the three apps.
 
    ```
    node refresh/render.mjs
-   git add index.html site refresh/state/live.json
+   git add index.html site cf refresh/state/live.json
    git commit -m "Data refresh <date> <HH:MM> IST"
    git push
    ```
 
    `render.mjs` prints the date the data runs through and the file sizes. `index.html` should be about 18–22 MB.
+
+   It also writes `cf/`: one copy of the dashboard per role (`refresh/roles.json`) for Cloudflare Pages, described in CLOUDFLARE_SETUP.md. Commit it with the rest.
 
    Never commit `raw/`; it is git-ignored. Pages updates within a minute or two.
 

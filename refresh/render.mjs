@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ROOT, LIVE, HISTORY, readLive, loadShaping } from "./lib.mjs";
+import { buildRoles } from "./roles.mjs";
 
 const R = loadShaping();
 const hist = JSON.parse(fs.readFileSync(HISTORY, "utf8"));
@@ -71,9 +72,13 @@ let page = template.slice(0, open) + tags.join("\n") + "\n" + template.slice(ope
 page = page.replace(MARK, "/* DATA is loaded from data_*.js before this script */");
 fs.writeFileSync(path.join(site, "index.html"), page);
 
+// 3. cf/: one copy per role for Cloudflare Pages (see refresh/roles.mjs)
+const roles = buildRoles(out, template, ROOT);
+
 const mb = (f) => (fs.statSync(path.join(ROOT, f)).size / 1048576).toFixed(1) + " MB";
 console.log(JSON.stringify({
   data_through: { complete_days: out.meta.date_max, latest_day: out.meta.latest_day, updated_at: out.meta.updated_at },
   index_html: mb("index.html"),
   site: Object.fromEntries(files.map(([n]) => [n, mb("site/" + n)])),
+  cf_roles: roles,
 }, null, 1));

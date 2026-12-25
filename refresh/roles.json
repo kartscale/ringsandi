@@ -1,0 +1,14 @@
+{
+  "_note": "One dashboard copy per role, written to cf/<slug>/ by refresh/roles.mjs. key = the role's old PIN, kept only as an internal id so the page's existing masking rules apply unchanged. hideRevenue removes revenue from that role's data file, so it never reaches the browser. Who may open each folder is set in Cloudflare Access, not here.",
+  "roles": [
+    { "slug": "admin", "label": "Admin", "key": "8014", "tabs": "all", "hideRevenue": false },
+    { "slug": "marketing", "label": "Marketing", "key": "8352",
+      "tabs": ["overview", "goal", "stores", "meta", "daily", "findings", "forecast", "actions", "notifications", "reports"],
+      "hideRevenue": true },
+    { "slug": "content-executive", "label": "Content Executive", "key": "0301",
+      "tabs": ["meta", "daily", "findings", "goal", "reports"], "hideRevenue": true },
+    { "slug": "content-manager", "label": "Content Manager", "key": "2916",
+      "tabs": ["overview", "meta", "daily", "findings", "goal", "reports"], "hideRevenue": true },
+    { "slug": "finance", "label": "Finance", "key": "3614", "tabs": ["finance", "reports"], "hideRevenue": false }
+  ]
+}
