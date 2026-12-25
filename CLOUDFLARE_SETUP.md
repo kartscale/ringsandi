@@ -1,6 +1,6 @@
-# Hosting the Rings & I dashboard on Cloudflare (Pages plus Access)
+# Hosting the Rings & I dashboard on Cloudflare (Worker plus Access)
 
-The nightly refresh keeps pulling Meta, Zoho CRM and Shopify and pushing to this repo, as today. Cloudflare Pages publishes the `cf/` folder from the repo, and Cloudflare Access decides who can open which role's dashboard. The existing `index.html` (GitHub Pages) and `site/` are untouched and keep working until you switch over.
+The nightly refresh keeps pulling Meta, Zoho CRM and Shopify and pushing to this repo, as today. A Cloudflare Worker publishes the `cf/` folder from the repo, and Cloudflare Access decides who can open which role's dashboard. The existing `index.html` (GitHub Pages) and `site/` are untouched and keep working until you switch over.
 
 ## What is in cf/
 
@@ -16,23 +16,25 @@ The nightly refresh keeps pulling Meta, Zoho CRM and Shopify and pushing to this
 
 There is no PIN screen in these copies: each folder opens straight on its role. Roles and tabs are set in `refresh/roles.json`; people are set in Cloudflare Access, never in the repo.
 
-## Part 1. Pages project (about 10 minutes)
+## Part 1. Worker project (about 10 minutes)
 
-1. dash.cloudflare.com, sign up or sign in (free plan is enough). Turn on two-factor login.
-2. Workers & Pages, Create, Pages, Connect to Git. Authorize GitHub for kartscale/ringsandi only.
-3. Project name: rings-and-i-dashboard. Framework preset: None. Build command: empty. Build output directory: `cf`
-4. Save and Deploy. You get rings-and-i-dashboard.pages.dev. Don't share it: it is open until Part 3.
+Cloudflare now publishes sites like this as a Worker with static files; `wrangler.jsonc` in the repo tells it to publish the `cf/` folder.
+
+1. dash.cloudflare.com, sign up or sign in. Turn on two-factor login.
+2. Workers & Pages, Create application, From Git repository. Pick kartscale/ringsandi.
+3. Project name: `ringsandi` (must match the name in wrangler.jsonc). Build command: empty. Deploy command: `npx wrangler deploy`. Root directory: `/`.
+4. Save and Deploy. You get ringsandi.<your-subdomain>.workers.dev, and every push to main redeploys it. Don't share it: it is open until Part 3.
 
 ## Part 2. Your subdomain
 
-1. Pages project, Custom domains, Set up a custom domain, for example dash.yourdomain.com.
-2. If the domain's DNS is on Cloudflare, accept the record. Otherwise add the CNAME it shows (name: dash, target: rings-and-i-dashboard.pages.dev) at your DNS provider and wait until it shows Active.
+1. Worker, Settings, Domains & Routes, Add, Custom domain, for example dash.yourdomain.com.
+2. If the domain's DNS is on Cloudflare, accept the record. Otherwise add the CNAME it shows (name: dash, target: ringsandi.<your-subdomain>.workers.dev) at your DNS provider and wait until it shows Active.
 
 ## Part 3. Cloudflare Access (who sees what)
 
 1. Zero Trust (first time: pick a team name and the free plan, up to 50 users).
 2. Settings, Authentication: make sure **One-time PIN** is on. It emails a code to any address, Gmail included, so anyone you list can sign in without an account. Optionally add Google or Microsoft as login methods too.
-3. Access, Applications, Add an application, Self-hosted. Create these six applications. In each, add both hostnames (dash.yourdomain.com and rings-and-i-dashboard.pages.dev) with the path shown (a path covers everything under it), session duration 24 hours, and one Allow policy listing the emails:
+3. Access, Applications, Add an application, Self-hosted. Create these six applications. In each, add both hostnames (dash.yourdomain.com and ringsandi.<your-subdomain>.workers.dev) with the path shown (a path covers everything under it), session duration 24 hours, and one Allow policy listing the emails:
 
 | Application | Path | Allow these emails |
 | --- | --- | --- |
@@ -44,7 +46,7 @@ There is no PIN screen in these copies: each folder opens straight on its role. 
 | Dashboard - Finance | `finance` | Finance |
 
    Access applies the most specific path, so a role folder only lets in its own list, while `/` and `/shared/` let in everyone. To give one person two roles, put their email in both lists.
-4. Pages project, Settings, General, Access policy: turn it on, so preview deployments are protected too.
+4. Preview URLs are turned off in wrangler.jsonc, so only the addresses above exist.
 5. Test in a private window: an Admin email opens `/admin/`; a Marketing email opens `/marketing/` and is refused at `/admin/` and `/finance/`; an email on no list is refused everywhere.
 
 To add or remove someone later, edit the email lists in Zero Trust. Nothing in the repo changes.

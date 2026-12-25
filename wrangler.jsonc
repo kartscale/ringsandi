@@ -1,0 +1,15 @@
+// Cloudflare Worker that serves the per-role dashboards in cf/ as static files.
+// Cloudflare builds it from this repo on every push to main (deploy command:
+// npx wrangler deploy). Who can open each folder is set in Cloudflare Access.
+// See CLOUDFLARE_SETUP.md.
+{
+  "name": "ringsandi",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./cf",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "workers_dev": true,
+  "preview_urls": false
+}
